@@ -14,6 +14,7 @@ import { DeleteOrderButton } from "../delete-button";
 import { MarkAsPickedUpButton } from "./picked-up-button";
 import { IssueInvoiceButton } from "./issue-invoice-button";
 import { EditOrderAddressModal } from "./edit-address-modal";
+import { ShippingMethodSwitcher } from "./shipping-method-switcher";
 
 export default async function OrderDetailPage({ params }: { params: { id: string } }) {
     const { id } = await params;
@@ -227,9 +228,17 @@ export default async function OrderDetailPage({ params }: { params: { id: string
                             Szállítási Mód
                         </h2>
                         <div className="text-sm">
-                            <div className={`mb-3 inline-block px-3 py-1 rounded-full text-xs font-bold ${isPickup ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'}`}>
+                            <div className={`mb-2 inline-block px-3 py-1 rounded-full text-xs font-bold ${isPickup ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'}`}>
                                 {isPickup ? 'Személyes átvétel' : 'Futár (PannonXP)'}
                             </div>
+
+                            {/* Szállítási mód átkapcsoló (Futár <-> Személyes) */}
+                            <ShippingMethodSwitcher 
+                                orderId={order.id}
+                                currentMethod={order.shippingMethod}
+                                defaultShippingFee={order.shippingCost > 0 ? order.shippingCost : (order.items[0]?.part?.shippingPrice || 3800)}
+                                hasTrackingNumber={!!order.trackingNumber}
+                            />
                             {!isPickup && shipping ? (
                                 <div className="space-y-1 text-gray-600 dark:text-gray-300 font-medium">
                                     <p className="text-gray-900 dark:text-white font-bold">{shipping.name || (shipping.firstName +' ' + shipping.lastName)}</p>

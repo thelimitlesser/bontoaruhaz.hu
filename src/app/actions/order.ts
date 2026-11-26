@@ -6,6 +6,7 @@ import { stripe } from "@/lib/stripe";
 import { sendOrderReceivedEmail, sendOrderConfirmedEmail, sendOrderReadyForPickupEmail, sendOrderManualInvoiceEmail, sendAdminNewOrderNotification } from "@/lib/resend";
 import { createBillingoInvoice } from "@/lib/billingo";
 import { createPxpShipment } from "@/lib/shipping/pannon-xp";
+import { calculateShippingPriceForItems } from "@/lib/shipping/pxp-rates";
 
 export async function createPendingOrder(data: {
     userId?: string;
@@ -689,6 +690,62 @@ export async function updateOrderAddressesAction(orderId: string, shippingAddres
     } catch (error: any) {
         console.error("Error updating order addresses:", error);
         return { success: false, error: error.message || "Sikertelen adatmódosítás" };
+    }
+}
+
+export async function changeOrderShippingMethod(orderId: string, newMethod: 'PICKUP' | 'PANNON_XP', customShippingFee?: number) {
+    try {
+        const order = await prisma.order.findUnique({
+            where: { id: orderId },
+            include: { items: { include: { part: true } } }
+        });
+
+        if (!order) throw new Error("A megrendelés nem található.");
+        if (order.trackingNumber) throw new Error("Ehhez a rendeléshez már legenerálták a szállítási címkét, a szállítási mód már nem módosítható.");
+
+        const currentShippingCost = order.shippingCost || 0;
+        let newShippingCost = 0;
+
+        if (newMethod === 'PANNON_XP') {
+            if (customShippingFee !== undefined && customShippingFee >= 0) {
+                newShippingCost = customShippingFee;
+            } else {
+                // Alkatrészek alapján automatikus szállítási díj számítás
+                const itemsForCalc = order.items.map(it => ({
+                    quantityInCart: it.quantity,
+                    shippingPrice: it.part?.shippingPrice,
+                    weight: it.part?.weight,
+                    length: it.part?.length,
+                    width: it.part?.width,
+                    height: it.part?.height
+                }));
+                const calc = calculateShippingPriceForItems(itemsForCalc);
+                newShippingCost = calc.finalCost || 3800;
+            }
+        } else {
+            // PICKUP esetén a szállítási díj 0 Ft
+            newShippingCost = 0;
+        }
+
+        // Végösszeg újrakalkulálása (a szállítási díj különbségével)
+        const diff = newShippingCost - currentShippingCost;
+        const newTotalAmount = Math.max(0, order.totalAmount + diff);
+
+        await prisma.order.update({
+            where: { id: orderId },
+            data: {
+                shippingMethod: newMethod,
+                shippingCost: newShippingCost,
+                totalAmount: newTotalAmount
+            }
+        });
+
+        revalidatePath(`/admin/orders/${orderId}`);
+        revalidatePath('/admin/orders');
+        return { success: true, newShippingCost, newTotalAmount };
+    } catch (error: any) {
+        console.error("Error changing shipping method:", error);
+        return { success: false, error: error.message || "Hiba történt a szállítási mód módosításakor." };
     }
 }
 
