@@ -1,6 +1,6 @@
 'use server';
 
-import { performPxpManifest, trackShipment, cancelPxpShipment, getBulkPxpLabels } from "@/lib/shipping/pannon-xp";
+import { performPxpManifest, trackShipment, cancelPxpShipment, getBulkPxpLabels, createPxpShipment } from "@/lib/shipping/pannon-xp";
 import { prisma } from "@/lib/prisma";
 import { stripe } from "@/lib/stripe";
 import { revalidatePath } from "next/cache";
@@ -330,5 +330,43 @@ export async function cleanupOldManifestsAction() {
     } catch (error: any) {
         console.error("Cleanup Action Error:", error);
         return { success: false, error: error.message };
+    }
+}
+
+export async function regeneratePxpLabelAction(orderId: string) {
+    try {
+        const order = await prisma.order.findUnique({
+            where: { id: orderId },
+            include: { items: { include: { part: true } } }
+        });
+
+        if (!order) {
+            return { success: false, error: "A rendelés nem található." };
+        }
+
+        if (order.shippingMethod === 'PICKUP') {
+            return { success: false, error: "Személyes átvételhez nem generálható futár címke." };
+        }
+
+        const pxpResult = await createPxpShipment(order);
+        if (!pxpResult.success || !pxpResult.trackingNumber) {
+            return { success: false, error: pxpResult.error || "Sikertelen új PXP címke generálás." };
+        }
+
+        await prisma.order.update({
+            where: { id: orderId },
+            data: {
+                trackingNumber: pxpResult.trackingNumber,
+                status: 'PROCESSING'
+            }
+        });
+
+        revalidatePath(`/admin/orders/${orderId}`);
+        revalidatePath('/admin/orders');
+        revalidatePath('/admin/shipping');
+        return { success: true, trackingNumber: pxpResult.trackingNumber };
+    } catch (error: any) {
+        console.error("Regenerate PXP Label Error:", error);
+        return { success: false, error: error.message || "Hiba történt az új címke generálása során." };
     }
 }

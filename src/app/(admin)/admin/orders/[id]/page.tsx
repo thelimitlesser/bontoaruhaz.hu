@@ -15,6 +15,7 @@ import { MarkAsPickedUpButton } from "./picked-up-button";
 import { IssueInvoiceButton } from "./issue-invoice-button";
 import { EditOrderAddressModal } from "./edit-address-modal";
 import { ShippingMethodSwitcher } from "./shipping-method-switcher";
+import { RegenerateLabelButton } from "./regenerate-label-button";
 
 export default async function OrderDetailPage({ params }: { params: { id: string } }) {
     const { id } = await params;
@@ -351,6 +352,9 @@ export default async function OrderDetailPage({ params }: { params: { id: string
                                     >
                                         <ExternalLink className="w-4 h-4" /> NYOMTATÁS
                                     </a>
+                                )}
+                                {!isPickup && order.status !== 'DELIVERED' && order.status !== 'CANCELLED' && (
+                                    <RegenerateLabelButton orderId={order.id} />
                                 )}
                             </div>
                         </div>
