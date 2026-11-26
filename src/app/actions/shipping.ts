@@ -188,13 +188,15 @@ export async function trackAndSyncShipment(orderId: string, trackingNumber: stri
             // Map PXP numeric status codes to our internal OrderStatus
             if (isDelivered) {
                 newStatus = 'DELIVERED';
-            } else if (statusId === 8 || (result as any).statusText?.includes('Visszáru') || (result as any).statusText?.includes('Törölve')) {
+            } else if (statusId === 8) {
+                // Csak akkor törölt, ha a PXP kifejezetten visszáru/törölt státuszkódot (8) küld vissza
                 newStatus = 'CANCELLED';
-            } else if (order?.status === 'SHIPPED') {
-                newStatus = 'SHIPPED';
             } else if (statusId >= 40 || (result as any).statusText?.includes('Kiszállítás alatt')) {
                 // Futár fizikailag felvette és szállítás alatt van
                 newStatus = 'SHIPPED';
+            } else if (order?.status) {
+                // Ha friss a csomag és még nincs státusz a depóban, tartsuk meg a meglévő állapotot!
+                newStatus = order.status;
             }
 
             if (newStatus) {
