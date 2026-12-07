@@ -336,7 +336,7 @@ async function main() {
 
     for (const part of existing) {
       const info = stockMap.get(part.productCode || "");
-      const targetStock = info?.inStock ? 1 : 0;
+      const targetStock = info?.inStock ? 10 : 0;
       const targetPrice = info?.inStock ? calcSellingPrice(info.kisker) : part.priceGross;
 
       if (part.stock !== targetStock || (info?.inStock && part.priceGross !== targetPrice)) {
@@ -442,8 +442,8 @@ async function main() {
 
     const existing = existingByCode.get(fullCode);
     if (existing) {
-      if (existing.stock !== 1 || existing.priceGross !== sellingPrice) {
-        toUpdate.push({ id: existing.id, priceNet: sellingPrice, priceGross: sellingPrice, stock: 1 });
+      if (existing.stock !== 10 || existing.priceGross !== sellingPrice) {
+        toUpdate.push({ id: existing.id, priceNet: sellingPrice, priceGross: sellingPrice, stock: 10 });
       }
     } else {
       toCreate.push({
@@ -457,7 +457,7 @@ async function main() {
         currency: "HUF",
         vatRate: 27,
         condition: "NEW",
-        stock: 1,
+        stock: 10,
         weight,
         length: cfg.l,
         width: cfg.w,
@@ -511,6 +511,26 @@ async function main() {
       where: { id: u.id },
       data: { priceNet: u.priceNet, priceGross: u.priceGross, stock: u.stock }
     });
+  }
+
+  // Készletről kifogyott tételek lenullázása (amelyek a DB-ben stock > 0, de az nkeszlet.dbf szerint már nincsenek)
+  if (!brandArg && limitArg === 0) {
+    const outOfStockIds = [];
+    for (const part of existingParts) {
+      if (part.stock > 0) {
+        const info = stockMap.get(part.productCode || "");
+        if (!info || !info.inStock) {
+          outOfStockIds.push(part.id);
+        }
+      }
+    }
+    if (outOfStockIds.length > 0) {
+      await prisma.part.updateMany({
+        where: { id: { in: outOfStockIds } },
+        data: { stock: 0 }
+      });
+      console.log(`   Kifogyott tételek lenullázva (stock=0): ${outOfStockIds.length} db`);
+    }
   }
 
   console.log(`SIKERES SZINKRON! Új tételek: ${inserted} db, Frissítve: ${toUpdate.length} db.`);

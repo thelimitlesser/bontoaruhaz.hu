@@ -172,11 +172,15 @@ export async function finalizeStripeOrder(paymentIntentId: string, sessionId?: s
 
         try {
             for (const item of order.items) {
-                // Decrement stock
-                await prisma.part.update({
-                    where: { id: item.partId },
-                    data: { stock: { decrement: item.quantity } }
-                });
+                // Külső B2B partner (pl. Iharos) alkatrészénél NE csökkentsük 0-ra a készletet,
+                // mert a nagykernél több darab van belőle, és a napi szinkron tartja karban a készletet!
+                const isExternalB2B = item.part?.partnerId === 'cc487120-a18a-472b-9fd0-f21a5631da2a';
+                if (!isExternalB2B && item.partId) {
+                    await prisma.part.update({
+                        where: { id: item.partId },
+                        data: { stock: { decrement: item.quantity } }
+                    });
+                }
 
                 // Clear reservation
                 let orderSessionId = sessionId;
@@ -307,13 +311,17 @@ export async function createOrder(data: {
     // Handle stock decrement and reservation cleanup
     try {
         for (const item of items) {
-            // Decrement actual stock (NEM töröljük a terméket, csak a stock csökken)
-            await prisma.part.update({
-                where: { id: item.id },
-                data: {
-                    stock: { decrement: item.quantityInCart }
-                }
-            });
+            const dbItem = order.items.find(oi => oi.partId === item.id);
+            const isExternalB2B = dbItem?.part?.partnerId === 'cc487120-a18a-472b-9fd0-f21a5631da2a';
+            // Decrement actual stock csak saját bontott terméknél (B2B-nél a napi szinkron kezeli)
+            if (!isExternalB2B) {
+                await prisma.part.update({
+                    where: { id: item.id },
+                    data: {
+                        stock: { decrement: item.quantityInCart }
+                    }
+                });
+            }
 
             // Delete reservation if order is placed
             if (sessionId) {

@@ -18,7 +18,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     const where: any = {};
     if (todo === 'true') {
         where.status = {
-            in: ['PENDING', 'READY_FOR_PICKUP', 'PROCESSING']
+            in: ['PENDING', 'ORDERED_FROM_SUPPLIER', 'READY_FOR_PICKUP', 'PROCESSING']
         };
     }
     if (status) {
@@ -54,7 +54,19 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             take: pageSize,
             skip: skip,
             orderBy: { createdAt:'desc' },
-            include: { user: true, items: true }
+            include: {
+                user: true,
+                items: {
+                    include: {
+                        part: {
+                            select: {
+                                partnerId: true,
+                                partner: { select: { businessName: true } }
+                            }
+                        }
+                    }
+                }
+            }
         }),
         prisma.order.count({ where })
     ]);
@@ -107,6 +119,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     <label className="text-[10px] font-bold uppercase text-gray-400 ml-1">Rendelés állapota</label>
                     <div className="flex flex-wrap gap-2">
                         <FilterLink label="Függőben" value="PENDING" active={status === 'PENDING'} searchParams={params} />
+                        <FilterLink label="📦 B2B Berendelve" value="ORDERED_FROM_SUPPLIER" active={status === 'ORDERED_FROM_SUPPLIER'} searchParams={params} />
                         <FilterLink label="Átvehető" value="READY_FOR_PICKUP" active={status === 'READY_FOR_PICKUP'} searchParams={params} />
                         <FilterLink label="Folyamatban" value="PROCESSING" active={status === 'PROCESSING'} searchParams={params} />
                         <FilterLink label="Szállítva" value="SHIPPED" active={status === 'SHIPPED'} searchParams={params} />
@@ -174,8 +187,20 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                                     return (
                                         <tr key={order.id} className="group hover:bg-gray-50 dark:hover:bg-white/[0.02] transition-all duration-200">
                                             <td className="px-6 py-5">
-                                                <div className="font-mono text-xs px-2.5 py-1.5 bg-gray-200 dark:bg-white/20 rounded-lg w-fit font-black text-gray-900 dark:text-white shadow-sm ring-1 ring-gray-300 dark:ring-white/10 uppercase">
-                                                    #{order.id.slice(0, 8)}
+                                                <div className="flex flex-col gap-1">
+                                                    <div className="font-mono text-xs px-2.5 py-1.5 bg-gray-200 dark:bg-white/20 rounded-lg w-fit font-black text-gray-900 dark:text-white shadow-sm ring-1 ring-gray-300 dark:ring-white/10 uppercase">
+                                                        #{order.id.slice(0, 8)}
+                                                    </div>
+                                                    {(() => {
+                                                        const b2bCount = (order.items || []).filter((it: any) => it.part?.partnerId === 'cc487120-a18a-472b-9fd0-f21a5631da2a' || (it.part?.partnerId && !['7a0d12f3-f0dc-4063-98e8-4be3e3e63441','12c95703-7946-483e-8709-c09de7bd0f37','150b96b9-81e5-4e98-874e-6b5c7f21a464'].includes(it.part.partnerId))).length;
+                                                        if (b2bCount === 0) return null;
+                                                        const isMixed = b2bCount < (order.items || []).length;
+                                                        return (
+                                                            <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-purple-100 text-purple-700 border border-purple-200 w-fit">
+                                                                {isMixed ? "🔀 Vegyes B2B" : "📦 B2B"}
+                                                            </span>
+                                                        );
+                                                    })()}
                                                 </div>
                                             </td>
                                             <td className="px-6 py-5">
