@@ -55,10 +55,10 @@ export function ProductCard({
 
     // Parse images CSV
     const imageList = isPrisma
-        ? (product.images ? product.images.split(',') : [])
-        : [product.image];
+        ? (product.images && product.images !== '[]' ? product.images.split(',').filter(Boolean) : [])
+        : [product.image].filter(Boolean);
 
-    const mainImage = imageList[0] || 'https://placehold.co/600x400/1a1a1a/cccccc?text=Bontóáruház';
+    const mainImage = imageList[0] || '/logo_orange.png';
     
     // Format year range
     const formatYear = () => {

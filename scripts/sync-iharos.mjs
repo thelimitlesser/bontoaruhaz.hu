@@ -1,0 +1,522 @@
+#!/usr/bin/env node
+/**
+ * Iharos & Goller Kft. B2B Katalógus és Napi Készlet Szinkronizáló Motor
+ *
+ * Használat:
+ *   1. Dry-run (tesztelés írás nélkül, statisztikák):
+ *      node scripts/sync-iharos.mjs --dry-run
+ *
+ *   2. Teszt import (pl. csak Volkswagen, max 50 tétel):
+ *      node scripts/sync-iharos.mjs --brand=volkswagen --limit=50
+ *
+ *   3. Teljes katalógus import + napi készlet/ár szinkron:
+ *      node scripts/sync-iharos.mjs --full
+ *
+ *   4. Csak gyors napi készlet & ár frissítés (nkeszlet.dbf alapján):
+ *      node scripts/sync-iharos.mjs --stock-only
+ */
+
+import fs from "fs";
+import path from "path";
+import { PrismaClient } from "@prisma/client";
+
+const prisma = new PrismaClient();
+
+const IHAROS_PARTNER_ID = "cc487120-a18a-472b-9fd0-f21a5631da2a";
+const DEFAULT_IHAROS_DIR = process.env.IHAROS_DB_DIR || "/Users/erdelyipeter/Downloads/IHAROSW";
+const DEFAULT_NKESZLET_PATH = process.env.IHAROS_NKESZLET_PATH || "/Users/erdelyipeter/Downloads/iharosnw/nkeszlet.dbf";
+
+// CP852 (Central European DOS) teljes dekóder tábla (0x80 - 0xFF)
+const CP852_HIGH = [
+  "\u00C7","\u00FC","\u00E9","\u00E2","\u00E4","\u016F","\u0107","\u00E7",
+  "\u0142","\u00EB","\u0150","\u0151","\u00EE","\u0179","\u00C4","\u0106",
+  "\u00C9","\u0139","\u013A","\u00F4","\u00F6","\u013D","\u013E","\u015A",
+  "\u015B","\u00D6","\u00DC","\u0164","\u0165","\u0141","\u00D7","\u010D",
+  "\u00E1","\u00ED","\u00F3","\u00FA","\u0104","\u0105","\u017D","\u017E",
+  "\u0118","\u0119","\u00AC","\u017A","\u010C","\u015F","\u00AB","\u00BB",
+  "\u2591","\u2592","\u2593","\u2502","\u2524","\u00C1","\u00C2","\u011A",
+  "\u015E","\u2563","\u2551","\u2557","\u255D","\u017B","\u017C","\u2510",
+  "\u2514","\u2534","\u252C","\u251C","\u2500","\u253C","\u0102","\u0103",
+  "\u255A","\u2554","\u2569","\u2566","\u2560","\u2550","\u256C","\u00A4",
+  "\u0111","\u0110","\u010E","\u00CB","\u010F","\u0147","\u00CD","\u00CE",
+  "\u011B","\u2518","\u250C","\u2588","\u2584","\u0162","\u016E","\u2580",
+  "\u00D3","\u00DF","\u00D4","\u0143","\u0144","\u0148","\u0160","\u0161",
+  "\u0154","\u00DA","\u0155","\u0170","\u00FD","\u00DD","\u0163","\u00B4",
+  "\u00AD","\u02DD","\u02DB","\u02C7","\u02D8","\u00A7","\u00F7","\u00B8",
+  "\u00B0","\u00A8","\u02D9","\u0171","\u0158","\u0159","\u25A0","\u00A0"
+];
+
+function decodeCP852(buf, start, end) {
+  let out = "";
+  for (let i = start; i < end; i++) {
+    const b = buf[i];
+    if (b === 0) break;
+    out += b < 128 ? String.fromCharCode(b) : CP852_HIGH[b - 128];
+  }
+  return out.trim();
+}
+
+function readDbf(filePath, wantedFields = null) {
+  const buf = fs.readFileSync(filePath);
+  const numRecords = buf.readUInt32LE(4);
+  const headerLen = buf.readUInt16LE(8);
+  const recordLen = buf.readUInt16LE(10);
+  const numFields = Math.floor((headerLen - 33) / 32);
+
+  const fields = [];
+  let pos = 1;
+  for (let i = 0; i < numFields; i++) {
+    const off = 32 + i * 32;
+    let name = "";
+    for (let j = 0; j < 11; j++) {
+      const ch = buf[off + j];
+      if (ch === 0) break;
+      name += String.fromCharCode(ch);
+    }
+    name = name.trim();
+    const length = buf[off + 16];
+    if (!wantedFields || wantedFields.has(name)) {
+      fields.push({ name, pos, length });
+    }
+    pos += length;
+  }
+
+  const rows = [];
+  for (let r = 0; r < numRecords; r++) {
+    const recOff = headerLen + r * recordLen;
+    if (recOff + recordLen > buf.length) break;
+    if (buf[recOff] === 42) continue; // deleted record '*'
+    const obj = {};
+    for (const f of fields) {
+      obj[f.name] = decodeCP852(buf, recOff + f.pos, recOff + f.pos + f.length);
+    }
+    rows.push(obj);
+  }
+  return rows;
+}
+
+function norm(str) {
+  if (!str) return "";
+  return str
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+// Kategória + alapértelmezett PannonXP dobozméretek & szállítási díj biztonsági sáv
+const ACS_CONFIG = {
+  AEM: { categoryId: "interior", subcategoryId: "sc-interior-3", l: 55, w: 30, h: 12, shippingPrice: 3800 },
+  LOK: { categoryId: "body-exterior", subcategoryId: "sc-body-2", l: 160, w: 50, h: 45, shippingPrice: 6500 },
+  KAR: { categoryId: "body-exterior", subcategoryId: null, l: 120, w: 60, h: 25, shippingPrice: 5500 },
+  KAJ: { categoryId: "body-exterior", subcategoryId: null, l: 110, w: 35, h: 20, shippingPrice: 4500 },
+  HUT: { categoryId: "body-exterior", subcategoryId: "sc-body-3", l: 90, w: 30, h: 15, shippingPrice: 3800 },
+  FSZ: { categoryId: "lights", subcategoryId: "sc-lights-1", l: 50, w: 30, h: 25, shippingPrice: 3800 },
+  MUL: { categoryId: "lights", subcategoryId: null, l: 45, w: 25, h: 20, shippingPrice: 3800 },
+  IZZ: { categoryId: "lights", subcategoryId: null, l: 15, w: 10, h: 10, shippingPrice: 3200 },
+  VTK: { categoryId: "glass", subcategoryId: "sc-glass-3", l: 35, w: 25, h: 20, shippingPrice: 3800 },
+  HVI: { categoryId: "cooling", subcategoryId: "sc-cooling-1", l: 75, w: 50, h: 15, shippingPrice: 4200 },
+  HLK: { categoryId: "cooling", subcategoryId: "sc-cooling-2", l: 75, w: 50, h: 15, shippingPrice: 4200 },
+  HLE: { categoryId: "cooling", subcategoryId: "sc-cooling-1", l: 65, w: 35, h: 18, shippingPrice: 4200 },
+  FRA: { categoryId: "cooling", subcategoryId: "sc-cooling-1", l: 35, w: 25, h: 15, shippingPrice: 3800 },
+  HLA: { categoryId: "cooling", subcategoryId: "sc-cooling-2", l: 35, w: 25, h: 15, shippingPrice: 3800 },
+  HOL: { categoryId: "cooling", subcategoryId: "sc-cooling-1", l: 30, w: 20, h: 15, shippingPrice: 3800 },
+  VKP: { categoryId: "cooling", subcategoryId: "sc-cooling-1", l: 55, w: 45, h: 15, shippingPrice: 4200 },
+  TAR: { categoryId: "cooling", subcategoryId: "sc-cooling-1", l: 30, w: 25, h: 20, shippingPrice: 3800 },
+  OTE: { categoryId: "engine", subcategoryId: null, l: 55, w: 35, h: 25, shippingPrice: 4200 },
+  ZKI: { categoryId: "locks", subcategoryId: null, l: 25, w: 15, h: 12, shippingPrice: 3500 },
+  GRU: { categoryId: "body-other", subcategoryId: null, l: 60, w: 10, h: 10, shippingPrice: 3500 },
+  ATL: { categoryId: "body-other", subcategoryId: "sc-body-other-2", l: 65, w: 12, h: 10, shippingPrice: 3500 },
+  MUA: { categoryId: "body-other", subcategoryId: null, l: 80, w: 20, h: 10, shippingPrice: 3800 },
+  PAT: { categoryId: "body-other", subcategoryId: null, l: 15, w: 10, h: 5, shippingPrice: 2900 },
+  EMB: { categoryId: "body-other", subcategoryId: null, l: 20, w: 15, h: 5, shippingPrice: 2900 },
+  EAL: { categoryId: "wiring", subcategoryId: null, l: 25, w: 15, h: 10, shippingPrice: 3500 },
+  KGY: { categoryId: "ignition", subcategoryId: null, l: 25, w: 15, h: 10, shippingPrice: 3500 },
+  KUP: { categoryId: "transmission", subcategoryId: null, l: 35, w: 35, h: 15, shippingPrice: 4200 },
+  TOL: { categoryId: "safety", subcategoryId: null, l: 20, w: 15, h: 10, shippingPrice: 3500 },
+  AKU: { categoryId: "electric-motor", subcategoryId: null, l: 30, w: 20, h: 22, shippingPrice: 4900 }
+};
+
+const GYAR_TO_BRAND = {
+  AUD: "audi", BMW: "bmw", CHV: "chevrolet", CIT: "citroen", DAC: "dacia",
+  DAE: "daewoo", DOD: "dodge", FIA: "fiat", FOR: "ford", HON: "honda",
+  HYU: "hyundai", INF: "infiniti", ISU: "isuzu", IVE: "iveco", JAG: "jaguar",
+  JEE: "jeep", KIA: "kia", LAD: "lada", LAN: "lancia", LRO: "land-rover",
+  LEX: "lexus", MAZ: "mazda", MB_: "mercedes", MER: "mercedes", MIN: "mini",
+  MIT: "mitsubishi", NIS: "nissan", OPE: "opel", PEU: "peugeot", REN: "renault",
+  SAA: "saab", SCA: "scania", SEA: "seat", SKO: "skoda", SMA: "smart",
+  SUB: "subaru", SUZ: "suzuki", TOY: "toyota", VOL: "volvo", VWW: "volkswagen",
+  ALF: "alfa-romeo"
+};
+
+const ROMAN_TO_NUM = {
+  i: "1", ii: "2", iii: "3", iv: "4", v: "5", vi: "6", vii: "7", viii: "8", ix: "9", x: "10"
+};
+
+function expandTokens(str) {
+  const toks = norm(str).split(" ").filter(Boolean);
+  const out = new Set();
+  for (const t of toks) {
+    out.add(t);
+    if (ROMAN_TO_NUM[t]) {
+      out.add(ROMAN_TO_NUM[t]);
+      out.add("mk" + ROMAN_TO_NUM[t]);
+    }
+    // CRV -> cr v, RAV4 -> rav 4
+    if (t === "crv") { out.add("cr"); out.add("v"); }
+    if (t === "hrv") { out.add("hr"); out.add("v"); }
+    if (t === "br" || t === "new") continue;
+  }
+  return out;
+}
+
+function parseTipus(gknev) {
+  let yearFrom = null;
+  let yearTo = null;
+  let clean = gknev;
+  for (const tok of gknev.split(/\s+/)) {
+    if (tok.includes("-") && /\d{4}/.test(tok)) {
+      const [p1, p2] = tok.split("-");
+      const m1 = p1?.match(/^(\d{4})/);
+      if (m1) yearFrom = parseInt(m1[1], 10);
+      const m2 = p2?.match(/^(\d{4})/);
+      if (m2) yearTo = parseInt(m2[1], 10);
+      clean = clean.replace(tok, "").trim();
+    }
+  }
+  return { gknev, clean: clean.replace(/\s+/g, " ").trim(), yearFrom, yearTo };
+}
+
+function buildModelMatcher(dbModels) {
+  const byBrand = new Map();
+  for (const m of dbModels) {
+    if (!byBrand.has(m.brandId)) byBrand.set(m.brandId, []);
+    byBrand.get(m.brandId).push({
+      id: m.id,
+      name: m.name,
+      norm: norm(m.name),
+      series: norm(m.series || ""),
+      tokens: expandTokens(m.name)
+    });
+  }
+
+  return function matchModel(brandId, cleanName) {
+    if (!brandId || !byBrand.has(brandId)) return null;
+    let cn = norm(cleanName);
+    // Strip brand prefix
+    const brandPrefixes = [
+      norm(brandId.replace("-", " ")), "vw", "alfa romeo", "mercedes benz", "mercedes",
+      "land rover", "new"
+    ];
+    for (const pref of brandPrefixes) {
+      if (cn.startsWith(pref + " ")) {
+        cn = cn.slice(pref.length + 1).trim();
+      }
+    }
+    if (!cn) return null;
+
+    const ihToks = expandTokens(cn);
+    const cnWords = cn.split(" ").filter(Boolean);
+    const firstWord = cnWords[0];
+    // Kiemelt alvázkódok (pl. W204, W211, W906, E46, F30, 6N2)
+    const chassisMatch = cn.match(/\b([wcefg]\d{2,3}|906|907|639|168|169|124|203|204|210|211)\b/);
+
+    let bestId = null;
+    let bestScore = 0;
+
+    for (const m of byBrand.get(brandId)) {
+      let score = 0;
+      if (chassisMatch && m.norm.includes(chassisMatch[1])) {
+        score += 50;
+      }
+      let commonCount = 0;
+      for (const t of ihToks) {
+        if (m.tokens.has(t)) commonCount++;
+      }
+      if (commonCount === 0 && score === 0) continue;
+      score += commonCount * 10;
+
+      const mFirst = m.norm.split(" ")[0] || "";
+      if (firstWord && (firstWord === mFirst || m.tokens.has(firstWord))) {
+        score += 20;
+      } else if (m.series && (firstWord === m.series || cn.includes(m.series))) {
+        score += 15;
+      } else if (score < 50) {
+        continue;
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestId = m.id;
+      }
+    }
+    return bestScore >= 30 ? bestId : null;
+  };
+}
+
+function matchPartItem(acs, anev, partItemsBySub) {
+  const n = norm(anev);
+  const isBal = /\b(bal|b |bl)\b/.test(n);
+  const isJobb = /\b(jobb|j |jb)\b/.test(n);
+  const isElso = /\b(elso|e )\b/.test(n);
+  const isHatso = /\b(hatso|h )\b/.test(n);
+
+  if (acs === "AEM") {
+    if (isBal && isHatso) return "pi-winm-3";
+    if (isJobb && isHatso) return "pi-winm-4";
+    if (isJobb) return "pi-winm-2";
+    return "pi-winm-1";
+  }
+  if (acs === "FSZ") {
+    if (isJobb) return "pi-light-2";
+    return "pi-light-1";
+  }
+  if (acs === "VTK") {
+    if (n.includes("tukorlap") || n.includes("uveg")) return "pi-mir-3";
+    if (isJobb) return "pi-mir-2";
+    return "pi-mir-1";
+  }
+  if (acs === "HUT") return "pi-hood-8";
+  if (acs === "HVI") return "vizhuto";
+  if (acs === "HLK") return "pi-ac-1";
+  if (acs === "LOK") {
+    if (n.includes("diszlec")) return "pi-bump-11";
+    if (n.includes("vonoszem")) return "pi-bump-12";
+    if (n.includes("tarto") || n.includes("konzol")) return "pi-bump-10";
+    if (isHatso) {
+      const rear = partItemsBySub.get("sc-body-2")?.find(i => norm(i.name).includes("hatso lokharito"));
+      if (rear) return rear.id;
+    }
+    return "pi-bump-1";
+  }
+  return null;
+}
+
+function calcSellingPrice(kiskerNetto) {
+  // Alanyi áfamentes formula: (Nettó beszerzés * 1.27 bruttó) * 1.25 (25% árrés)
+  return Math.round(kiskerNetto * 1.27 * 1.25);
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const isDryRun = args.includes("--dry-run");
+  const isStockOnly = args.includes("--stock-only");
+  const brandArg = args.find(a => a.startsWith("--brand="))?.split("=")[1] || null;
+  const limitArg = parseInt(args.find(a => a.startsWith("--limit="))?.split("=")[1] || "0", 10);
+
+  console.log("=== IHAROS & GOLLER B2B SZINKRONIZÁLÓ ===");
+  console.log({ isDryRun, isStockOnly, brandArg, limitArg });
+
+  // 1. Napi készlet & ár beolvasása (nkeszlet.dbf)
+  console.log("1. nkeszlet.dbf beolvasása...");
+  const nkeszletRows = readDbf(DEFAULT_NKESZLET_PATH, new Set(["AKOD", "KESZLET", "KISKER"]));
+  const stockMap = new Map();
+  for (const r of nkeszletRows) {
+    const kisker = parseFloat(r.KISKER);
+    stockMap.set(r.AKOD, {
+      inStock: r.KESZLET === "T" && !isNaN(kisker) && kisker > 0,
+      kisker: isNaN(kisker) ? 0 : kisker
+    });
+  }
+  console.log(`   -> ${stockMap.size} napi készlet/ár rekord betöltve.`);
+
+  // Gyors napi készlet + ár frissítés mód (meglévő Iharos termékeken)
+  if (isStockOnly) {
+    const existing = await prisma.part.findMany({
+      where: { partnerId: IHAROS_PARTNER_ID },
+      select: { id: true, productCode: true, stock: true, priceGross: true }
+    });
+    console.log(`2. Meglévő Iharos termékek ellenőrzése (${existing.length} db)...`);
+    let updated = 0;
+    let outOfStock = 0;
+    let backInStock = 0;
+
+    for (const part of existing) {
+      const info = stockMap.get(part.productCode || "");
+      const targetStock = info?.inStock ? 1 : 0;
+      const targetPrice = info?.inStock ? calcSellingPrice(info.kisker) : part.priceGross;
+
+      if (part.stock !== targetStock || (info?.inStock && part.priceGross !== targetPrice)) {
+        if (targetStock === 0 && part.stock > 0) outOfStock++;
+        if (targetStock > 0 && part.stock === 0) backInStock++;
+        if (!isDryRun) {
+          await prisma.part.update({
+            where: { id: part.id },
+            data: { stock: targetStock, priceNet: targetPrice, priceGross: targetPrice }
+          });
+        }
+        updated++;
+      }
+    }
+    console.log(`Kész! Frissítve: ${updated} db (Elfogyott: ${outOfStock}, Újra készleten: ${backInStock})`);
+    await prisma.$disconnect();
+    return;
+  }
+
+  // 2. Adatbázis szótárak betöltése
+  console.log("2. Adatbázis márka, modell és kategória szótárak betöltése...");
+  const [dbModels, dbPartItems, existingParts] = await Promise.all([
+    prisma.vehicleModel.findMany({ select: { id: true, brandId: true, name: true, series: true } }),
+    prisma.partItem.findMany({ select: { id: true, subcategoryId: true, name: true } }),
+    prisma.part.findMany({
+      where: { partnerId: IHAROS_PARTNER_ID },
+      select: { id: true, productCode: true, stock: true, priceGross: true }
+    })
+  ]);
+
+  const matchModel = buildModelMatcher(dbModels);
+  const partItemsBySub = new Map();
+  for (const pi of dbPartItems) {
+    if (!partItemsBySub.has(pi.subcategoryId)) partItemsBySub.set(pi.subcategoryId, []);
+    partItemsBySub.get(pi.subcategoryId).push(pi);
+  }
+  const existingByCode = new Map(existingParts.map(p => [p.productCode, p]));
+
+  // 3. GKTIPUS.dbf beolvasása
+  console.log("3. GKTIPUS.dbf beolvasása...");
+  const tipusMap = new Map();
+  for (const r of readDbf(path.join(DEFAULT_IHAROS_DIR, "GKTIPUS.dbf"), new Set(["GKKOD", "GKNEV"]))) {
+    tipusMap.set(r.GKKOD, parseTipus(r.GKNEV));
+  }
+
+  // 4. ARUK.dbf feldolgozása (1. menet: váltószámok gyűjtése IGKOD alapján; 2. menet: fő termékek)
+  console.log("4. ARUK.dbf beolvasása...");
+  const arukRows = readDbf(
+    path.join(DEFAULT_IHAROS_DIR, "ARUK.dbf"),
+    new Set(["ACS", "AKOD", "ANEV", "GKKOD", "ATOR", "MEGSZUNT", "IGKOD", "SULY"])
+  );
+
+  const crossRefsByIgkod = new Map();
+  for (const r of arukRows) {
+    if (r.IGKOD && r.ATOR === "T" && r.AKOD) {
+      if (!crossRefsByIgkod.has(r.IGKOD)) crossRefsByIgkod.set(r.IGKOD, []);
+      const arr = crossRefsByIgkod.get(r.IGKOD);
+      if (arr.length < 10 && !arr.includes(r.AKOD)) arr.push(r.AKOD);
+    }
+  }
+
+  const toCreate = [];
+  const toUpdate = [];
+  let stats = { totalMainInStock: 0, matchedBrand: 0, matchedModel: 0, universal: 0, skippedBrand: 0 };
+
+  for (const r of arukRows) {
+    if (r.ATOR !== "F" || r.MEGSZUNT !== "F") continue;
+    const fullCode = r.ACS + r.AKOD;
+    const stockInfo = stockMap.get(fullCode);
+    if (!stockInfo || !stockInfo.inStock) continue;
+
+    stats.totalMainInStock++;
+
+    const gyar = (r.GKKOD || "").slice(0, 3);
+    const isUniversal = !r.GKKOD || gyar === "UNI";
+    const brandId = isUniversal ? null : (GYAR_TO_BRAND[gyar] || null);
+
+    if (!isUniversal && !brandId) {
+      stats.skippedBrand++;
+      continue;
+    }
+    if (brandArg && brandId !== brandArg) continue;
+
+    if (isUniversal) stats.universal++;
+    else stats.matchedBrand++;
+
+    const tinfo = tipusMap.get(r.GKKOD) || { clean: "", yearFrom: null, yearTo: null };
+    const modelId = brandId ? matchModel(brandId, tinfo.clean) : null;
+    if (modelId) stats.matchedModel++;
+
+    const cfg = ACS_CONFIG[r.ACS] || { categoryId: "other", subcategoryId: null, l: 35, w: 25, h: 15, shippingPrice: 3800 };
+    const partItemId = matchPartItem(r.ACS, r.ANEV, partItemsBySub);
+    const sellingPrice = calcSellingPrice(stockInfo.kisker);
+    const weight = parseFloat(r.SULY) > 0 ? Math.round(parseFloat(r.SULY) * 100) / 100 : 1.0;
+
+    const yearSuffix = tinfo.yearFrom && tinfo.yearTo
+      ? ` (${tinfo.yearFrom}-${tinfo.yearTo})`
+      : tinfo.yearFrom ? ` (${tinfo.yearFrom}-)` : "";
+    const modelSuffix = tinfo.clean ? ` - ${tinfo.clean}${yearSuffix}` : "";
+    const finalName = `${r.ANEV}${modelSuffix}`.trim();
+
+    const oems = crossRefsByIgkod.get(r.IGKOD) || [];
+
+    const existing = existingByCode.get(fullCode);
+    if (existing) {
+      if (existing.stock !== 1 || existing.priceGross !== sellingPrice) {
+        toUpdate.push({ id: existing.id, priceNet: sellingPrice, priceGross: sellingPrice, stock: 1 });
+      }
+    } else {
+      toCreate.push({
+        sku: fullCode,
+        productCode: fullCode,
+        name: finalName,
+        description: "Új, utángyártott alkatrész.",
+        priceNet: sellingPrice,
+        priceGross: sellingPrice,
+        originalPrice: null,
+        currency: "HUF",
+        vatRate: 27,
+        condition: "NEW",
+        stock: 1,
+        weight,
+        length: cfg.l,
+        width: cfg.w,
+        height: cfg.h,
+        shippingPrice: cfg.shippingPrice,
+        packageType: "doboz",
+        isUniversal,
+        brandId,
+        modelId,
+        categoryId: cfg.categoryId,
+        subcategoryId: cfg.subcategoryId,
+        partItemId,
+        yearFrom: tinfo.yearFrom,
+        yearTo: tinfo.yearTo,
+        partnerId: IHAROS_PARTNER_ID,
+        oemNumbers: oems.join(", "),
+        tecdocKTypes: "[]",
+        images: ""
+      });
+    }
+
+    if (limitArg > 0 && toCreate.length + toUpdate.length >= limitArg) break;
+  }
+
+  console.log("=== ÖSSZESÍTÉS ===");
+  console.log(stats);
+  console.log(`Új termékek betöltésre: ${toCreate.length} db | Frissítendő: ${toUpdate.length} db`);
+
+  if (isDryRun) {
+    console.log("DRY-RUN mód: nem írtunk az adatbázisba.");
+    if (toCreate.length > 0) {
+      console.log("Minta (első 3 új tétel):", toCreate.slice(0, 3));
+    }
+    await prisma.$disconnect();
+    return;
+  }
+
+  // Batch insert (250-esével a Supabase stabilitásáért)
+  const BATCH_SIZE = 250;
+  let inserted = 0;
+  for (let i = 0; i < toCreate.length; i += BATCH_SIZE) {
+    const chunk = toCreate.slice(i, i + BATCH_SIZE);
+    const res = await prisma.part.createMany({ data: chunk, skipDuplicates: true });
+    inserted += res.count;
+    console.log(`   Betöltve: ${inserted} / ${toCreate.length}...`);
+  }
+
+  // Updates
+  for (const u of toUpdate) {
+    await prisma.part.update({
+      where: { id: u.id },
+      data: { priceNet: u.priceNet, priceGross: u.priceGross, stock: u.stock }
+    });
+  }
+
+  console.log(`SIKERES SZINKRON! Új tételek: ${inserted} db, Frissítve: ${toUpdate.length} db.`);
+  await prisma.$disconnect();
+}
+
+main().catch(async (err) => {
+  console.error("Hiba a szinkronizálás során:", err);
+  await prisma.$disconnect();
+  process.exit(1);
+});

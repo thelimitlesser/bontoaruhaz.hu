@@ -80,18 +80,25 @@ export async function generateMetadata({
       partNameClean = partNameClean.replace(/\(\??\d{4}\s*-\s*\??\d{4}\)/g, '').replace(/\(\??\d{4}-től\)/g, '').replace(/\(\??\d{4}-ig\)/g, '').trim();
     }
 
-    const title = `Gyári Bontott ${brandName} ${modelName} ${partNameClean} ${contextYears}`.trim() + " - Garanciával | Bontóáruház";
+    const isNewPart = (dbPart.condition || "USED").toUpperCase() === "NEW" || dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a";
+    const titlePrefix = isNewPart ? "Új Utángyártott" : "Gyári Bontott";
+    const title = `${titlePrefix} ${brandName} ${modelName} ${partNameClean} ${contextYears}`.trim() + " - Garanciával | Bontóáruház";
     const description = dbPart.description 
       ? dbPart.description.slice(0, 155) + "..." 
-      : `Minőségi, bevizsgált gyári bontott ${brandName} ${modelName} ${dbPart.name} alkatrész garanciával és gyors országos kiszállítással a Bontóáruházban.`;
+      : isNewPart
+        ? `Új, utángyártott ${brandName} ${modelName} ${dbPart.name} alkatrész garanciával és országos kiszállítással a Bontóáruházban.`
+        : `Minőségi, bevizsgált gyári bontott ${brandName} ${modelName} ${dbPart.name} alkatrész garanciával és gyors országos kiszállítással a Bontóáruházban.`;
 
-    const images = (dbPart.images || "").split(",").filter(img => img.length > 0);
+    const rawImages = (dbPart.images || "").trim();
+    const images = rawImages === "[]" ? [] : rawImages.split(",").filter(img => img.length > 0 && img !== "[]");
     const mainImage = images.length > 0 ? images[0] : "https://bontoaruhaz.hu/logo_orange.png";
 
     return {
       title,
       description,
-      keywords: [`${brandName} ${modelName} alkatrész`, `${dbPart.name} ára`, "bontott autóalkatrész", "gyári alkatrész", "autóbontó online"],
+      keywords: isNewPart
+        ? [`${brandName} ${modelName} alkatrész`, `${dbPart.name} ára`, "új utángyártott autóalkatrész", "autóalkatrész online"]
+        : [`${brandName} ${modelName} alkatrész`, `${dbPart.name} ára`, "bontott autóalkatrész", "gyári alkatrész", "autóbontó online"],
       alternates: {
         canonical: `https://bontoaruhaz.hu/product/${canonicalSlugId}`,
       },
@@ -216,8 +223,9 @@ export default async function ProductPage({
     "FELÚJÍTOTT": "Felújított"
   };
 
-  const images = (dbPart.images || "").split(",").filter(img => img.length > 0);
-  const mainImage = images.length > 0 ? images[0] : "/placeholder.png";
+  const rawImagesStr = (dbPart.images || "").trim();
+  const images = rawImagesStr === "[]" ? [] : rawImagesStr.split(",").filter(img => img.length > 0 && img !== "[]");
+  const mainImage = images.length > 0 ? images[0] : "/logo_orange.png";
 
   const cookieStore = await cookies();
   const sessionId = cookieStore.get("bontoaruhaz-session-id")?.value || null;
@@ -503,12 +511,14 @@ export default async function ProductPage({
                     </div>
                   </div>
 
-                  {/* OEM Part Number (Gyári Cikkszám) - Full width on mobile so long codes fit without truncation */}
+                  {/* OEM Part Number / Cikkszám */}
                   {product.sku && (
                     <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 bg-background rounded-2xl border border-border flex items-start gap-2.5 sm:gap-3">
                       <Factory className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" />
                       <div className="min-w-0 flex-1">
-                        <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">Gyári Cikkszám</div>
+                        <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">
+                          {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a" ? "Cikkszám" : "Gyári Cikkszám"}
+                        </div>
                         <div className="font-mono text-sm sm:text-lg font-bold text-foreground mt-0.5 tracking-tight break-all select-all">
                           {product.sku.toUpperCase()}
                         </div>
@@ -516,17 +526,19 @@ export default async function ProductPage({
                     </div>
                   )}
 
-                  {/* Reference code (Hivatkozási szám) */}
-                  <div className={clsx(
-                    "p-3 sm:p-4 bg-background rounded-2xl border border-border flex items-start gap-2 sm:gap-3",
-                    !dbPart.engineCode ? "col-span-2 sm:col-span-1" : "col-span-1"
-                  )}>
-                    <Hash className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">Hivatkozási szám</div>
-                      <div className="font-mono text-sm sm:text-lg font-bold text-foreground mt-0.5">{dbPart?.productCode || "-"}</div>
+                  {/* Reference code (Hivatkozási szám - csak saját bontott terméknél, hogy B2B-nél ne duplázódjon) */}
+                  {dbPart.partnerId !== "cc487120-a18a-472b-9fd0-f21a5631da2a" && (
+                    <div className={clsx(
+                      "p-3 sm:p-4 bg-background rounded-2xl border border-border flex items-start gap-2 sm:gap-3",
+                      !dbPart.engineCode ? "col-span-2 sm:col-span-1" : "col-span-1"
+                    )}>
+                      <Hash className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">Hivatkozási szám</div>
+                        <div className="font-mono text-sm sm:text-lg font-bold text-foreground mt-0.5">{dbPart?.productCode || "-"}</div>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Engine Code (Motorkód) */}
                   {dbPart.engineCode && (
@@ -666,10 +678,17 @@ export default async function ProductPage({
 
 
 
-                  <div className="mt-2 text-xs sm:text-sm text-emerald-600 font-bold flex items-center gap-2">
-                    <Truck className="w-4 h-4" />
-                    Raktárról azonnal szállítjuk
-                  </div>
+                  {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a" ? (
+                    <div className="mt-2 text-xs sm:text-sm text-blue-600 font-bold flex items-center gap-2">
+                      <Truck className="w-4 h-4 shrink-0" />
+                      Külső raktárról – Várható szállítás: 2-4 munkanap
+                    </div>
+                  ) : (
+                    <div className="mt-2 text-xs sm:text-sm text-emerald-600 font-bold flex items-center gap-2">
+                      <Truck className="w-4 h-4 shrink-0" />
+                      Raktárról azonnal szállítjuk
+                    </div>
+                  )}
                 </div>
 
                 <div className="h-px bg-border w-full my-6" />
@@ -735,7 +754,11 @@ export default async function ProductPage({
               Kérdésed van az alkatrésszel kapcsolatban?
             </h2>
             <p className="text-base text-muted leading-relaxed max-w-2xl mb-8">
-              <span className="font-bold text-foreground">Kérjük, hivatkozzon a termék hivatkozási számára!</span>
+              <span className="font-bold text-foreground">
+                {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a"
+                  ? "Kérjük, hivatkozzon a termék cikkszámára!"
+                  : "Kérjük, hivatkozzon a termék hivatkozási számára!"}
+              </span>
             </p>
 
                 <div className="flex justify-center w-full">
