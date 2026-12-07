@@ -382,8 +382,24 @@ async function main() {
     tipusMap.set(r.GKKOD, parseTipus(r.GKNEV));
   }
 
-  // 4. ARUK.dbf feldolgozása (1. menet: váltószámok gyűjtése IGKOD alapján; 2. menet: fő termékek)
-  console.log("4. ARUK.dbf beolvasása...");
+  // 4. OEKLKOD.dbf (Gyári OE számok) beolvasása
+  console.log("4. OEKLKOD.dbf (gyári OE számok) beolvasása...");
+  const oeBySzallkod = new Map();
+  const oeklPath = path.join(DEFAULT_IHAROS_DIR, "OEKLKOD.dbf");
+  if (fs.existsSync(oeklPath)) {
+    const oeklRows = readDbf(oeklPath, new Set(["OEKL", "SZAM", "SZALLKOD"]));
+    for (const r of oeklRows) {
+      if (r.OEKL === "OE" && r.SZAM && r.SZALLKOD) {
+        if (!oeBySzallkod.has(r.SZALLKOD)) oeBySzallkod.set(r.SZALLKOD, []);
+        const arr = oeBySzallkod.get(r.SZALLKOD);
+        if (arr.length < 15 && !arr.includes(r.SZAM)) arr.push(r.SZAM);
+      }
+    }
+    console.log(`   -> ${oeBySzallkod.size} alkatrészhez találtunk gyári OE számokat.`);
+  }
+
+  // 5. ARUK.dbf feldolgozása (1. menet: váltószámok gyűjtése IGKOD alapján; 2. menet: fő termékek)
+  console.log("5. ARUK.dbf beolvasása...");
   const arukRows = readDbf(
     path.join(DEFAULT_IHAROS_DIR, "ARUK.dbf"),
     new Set(["ACS", "AKOD", "ANEV", "GKKOD", "ATOR", "MEGSZUNT", "IGKOD", "SULY"])
@@ -438,7 +454,15 @@ async function main() {
     const modelSuffix = tinfo.clean ? ` - ${tinfo.clean}${yearSuffix}` : "";
     const finalName = `${r.ANEV}${modelSuffix}`.trim();
 
-    const oems = crossRefsByIgkod.get(r.IGKOD) || [];
+    // Összefűzzük a gyári OE számokat (OEKLKOD.dbf - a fő AKOD-ra és az összes IGKOD váltószámra is!) + a belső váltószámokat
+    const oeSet = new Set();
+    for (const oe of (oeBySzallkod.get(r.AKOD) || [])) oeSet.add(oe);
+    const crossRefs = crossRefsByIgkod.get(r.IGKOD) || [];
+    for (const cr of crossRefs) {
+      for (const oe of (oeBySzallkod.get(cr) || [])) oeSet.add(oe);
+      oeSet.add(cr);
+    }
+    const oems = Array.from(oeSet).slice(0, 20);
 
     const existing = existingByCode.get(fullCode);
     if (existing) {
