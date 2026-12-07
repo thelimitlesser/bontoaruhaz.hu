@@ -614,12 +614,16 @@ export async function getCategoryProductCounts(brandId: string, modelId: string)
 }
 
 export async function getNextReferenceNumber() {
-    // We need to find the highest NUMERIC productCode.
-    // Aggregating _max on a string field does lexicographical comparison (e.g. "TEST-1" > "1000")
-    // So we fetch and filter in memory for now.
+    // Kizárólag a saját bontott raktár termékeinek hivatkozási számait nézzük,
+    // így a külső B2B partnerek (Iharos stb.) sosem lassítják és nem keverik össze a sorszámokat!
     const parts = await prisma.part.findMany({
         where: {
-            productCode: { not: null }
+            productCode: { not: null },
+            partner: {
+                user: {
+                    role: { not: 'PARTNER' }
+                }
+            }
         },
         select: {
             productCode: true

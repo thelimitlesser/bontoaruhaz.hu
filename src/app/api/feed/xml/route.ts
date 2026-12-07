@@ -72,7 +72,8 @@ export async function GET() {
     try {
         const parts = await prisma.part.findMany({
             where: {
-                stock: { gt: 0 }
+                stock: { gt: 0 },
+                images: { notIn: ['', '[]'] } // Kép nélküli külső tételek nem terhelik feleslegesen a feedet
             },
             include: {
                 VehicleBrand: true,
@@ -90,7 +91,8 @@ export async function GET() {
             },
             orderBy: {
                 createdAt: "desc"
-            }
+            },
+            take: 5000
         });
 
         const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://bontoaruhaz.hu";

@@ -327,7 +327,7 @@ async function main() {
   if (isStockOnly) {
     const existing = await prisma.part.findMany({
       where: { partnerId: IHAROS_PARTNER_ID },
-      select: { id: true, productCode: true, stock: true, priceGross: true }
+      select: { id: true, sku: true, stock: true, priceGross: true }
     });
     console.log(`2. Meglévő Iharos termékek ellenőrzése (${existing.length} db)...`);
     let updated = 0;
@@ -335,7 +335,7 @@ async function main() {
     let backInStock = 0;
 
     for (const part of existing) {
-      const info = stockMap.get(part.productCode || "");
+      const info = stockMap.get(part.sku || "");
       const targetStock = info?.inStock ? 10 : 0;
       const targetPrice = info?.inStock ? calcSellingPrice(info.kisker) : part.priceGross;
 
@@ -363,7 +363,7 @@ async function main() {
     prisma.partItem.findMany({ select: { id: true, subcategoryId: true, name: true } }),
     prisma.part.findMany({
       where: { partnerId: IHAROS_PARTNER_ID },
-      select: { id: true, productCode: true, stock: true, priceGross: true }
+      select: { id: true, sku: true, stock: true, priceGross: true }
     })
   ]);
 
@@ -373,7 +373,7 @@ async function main() {
     if (!partItemsBySub.has(pi.subcategoryId)) partItemsBySub.set(pi.subcategoryId, []);
     partItemsBySub.get(pi.subcategoryId).push(pi);
   }
-  const existingByCode = new Map(existingParts.map(p => [p.productCode, p]));
+  const existingByCode = new Map(existingParts.map(p => [p.sku, p]));
 
   // 3. GKTIPUS.dbf beolvasása
   console.log("3. GKTIPUS.dbf beolvasása...");
@@ -472,7 +472,7 @@ async function main() {
     } else {
       toCreate.push({
         sku: fullCode,
-        productCode: fullCode,
+        productCode: null, // productCode kizárólag a saját bontott polcszámoké!
         name: finalName,
         description: "Új, utángyártott alkatrész.",
         priceNet: sellingPrice,
@@ -542,7 +542,7 @@ async function main() {
     const outOfStockIds = [];
     for (const part of existingParts) {
       if (part.stock > 0) {
-        const info = stockMap.get(part.productCode || "");
+        const info = stockMap.get(part.sku || "");
         if (!info || !info.inStock) {
           outOfStockIds.push(part.id);
         }

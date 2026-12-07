@@ -102,6 +102,8 @@ model Part {
   @@index([sku])
   @@index([productCode])
   @@index([engineCode])
+  @@index([partnerId])
+  @@index([partnerId, stock])
   @@index([createdAt])
   @@index([priceGross])
 }

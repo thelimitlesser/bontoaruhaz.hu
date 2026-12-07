@@ -19,7 +19,8 @@ export async function GET() {
     try {
         const parts = await prisma.part.findMany({
             where: {
-                stock: { gt: 0 }
+                stock: { gt: 0 },
+                images: { notIn: ['', '[]'] } // Google Merchant Center csak képpel rendelkező terméket fogad el!
             },
             select: {
                 id: true,
@@ -29,11 +30,13 @@ export async function GET() {
                 priceNet: true,
                 stock: true,
                 sku: true,
+                condition: true,
                 images: true,
                 VehicleBrand: { select: { name: true } },
                 VehicleModel: { select: { name: true } }
             },
-            take: 1000
+            orderBy: { createdAt: 'desc' },
+            take: 5000
         });
 
         let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
