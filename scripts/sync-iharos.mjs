@@ -139,15 +139,17 @@ const ACS_CONFIG = {
 };
 
 const GYAR_TO_BRAND = {
-  AUD: "audi", BMW: "bmw", CHV: "chevrolet", CIT: "citroen", DAC: "dacia",
+  AUD: "audi", BMW: "bmw", CHV: "chevrolet", CHE: "chevrolet", CIT: "citroen", DAC: "dacia",
   DAE: "daewoo", DOD: "dodge", FIA: "fiat", FOR: "ford", HON: "honda",
   HYU: "hyundai", INF: "infiniti", ISU: "isuzu", IVE: "iveco", JAG: "jaguar",
-  JEE: "jeep", KIA: "kia", LAD: "lada", LAN: "lancia", LRO: "land-rover",
+  JEE: "jeep", KIA: "kia", LAD: "lada", LAN: "lancia", LRO: "land-rover", LAR: "land-rover",
   LEX: "lexus", MAZ: "mazda", MB_: "mercedes", MER: "mercedes", MIN: "mini",
   MIT: "mitsubishi", NIS: "nissan", OPE: "opel", PEU: "peugeot", REN: "renault",
   SAA: "saab", SCA: "scania", SEA: "seat", SKO: "skoda", SMA: "smart",
   SUB: "subaru", SUZ: "suzuki", TOY: "toyota", VOL: "volvo", VWW: "volkswagen",
-  ALF: "alfa-romeo"
+  ALF: "alfa-romeo",
+  TES: "tesla", CHR: "chrysler", "MG.": "mg", CUP: "cupra", SAY: "ssangyong",
+  BYD: "byd", ROV: "rover", POR: "porsche"
 };
 
 const ROMAN_TO_NUM = {

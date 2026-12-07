@@ -16,6 +16,7 @@ import { IssueInvoiceButton } from "./issue-invoice-button";
 import { EditOrderAddressModal } from "./edit-address-modal";
 import { ShippingMethodSwitcher } from "./shipping-method-switcher";
 import { RegenerateLabelButton } from "./regenerate-label-button";
+import { PreApproveB2BButton } from "./pre-approve-b2b-button";
 
 export default async function OrderDetailPage({ params }: { params: { id: string } }) {
     const { id } = await params;
@@ -51,6 +52,15 @@ export default async function OrderDetailPage({ params }: { params: { id: string
     }
     const isPickup = order.shippingMethod === 'PICKUP';
     const isCOD = order.paymentMethod === 'COD';
+    const b2bItems = (order.items || [])
+        .filter((it: any) => it.part?.partnerId === 'cc487120-a18a-472b-9fd0-f21a5631da2a' || it.part?.partner?.businessName?.includes('Iharos'))
+        .map((it: any) => ({
+            code: it.part?.productCode || it.part?.sku || 'N/A',
+            name: it.productName || it.part?.name || 'B2B Alkatrész',
+            quantity: it.quantity || 1
+        }));
+    const hasB2BItems = b2bItems.length > 0;
+    const hasOwnItems = (order.items || []).length > b2bItems.length;
 
     return (
         <div className="space-y-6 text-gray-900 dark:text-gray-100">
@@ -87,7 +97,40 @@ export default async function OrderDetailPage({ params }: { params: { id: string
                 />
             </div>
 
+            {hasB2BItems && (
+                <div className="p-4 rounded-2xl bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                            <span className="text-xs font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-purple-600 text-white">
+                                {hasOwnItems ? "🔀 VEGYES RENDELÉS (Bontott + Iharos B2B)" : "📦 B2B RENDELÉS (Iharos & Goller)"}
+                            </span>
+                            {order.status === "ORDERED_FROM_SUPPLIER" && (
+                                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-300">
+                                    ⏳ Iharostól berendelve – beérkezésre vár
+                                </span>
+                            )}
+                        </div>
+                        <p className="text-xs text-purple-900 dark:text-purple-200">
+                            {order.status === "PENDING"
+                                ? "1. lépés: Kattints az Előzetes Jóváhagyásra és rendeld meg az Iharostól. 2. lépés: Ha megérkezett a csomag (1-2 nap), a zöld Jóváhagyással generálhatod a PXP címkét és a számlát!"
+                                : order.status === "ORDERED_FROM_SUPPLIER"
+                                    ? "Az alkatrész berendelése folyamatban van. Amint megérkezett az Iharostól, nyomj a zöld Jóváhagyás gombra a PannonXP címke és a számla elkészítéséhez!"
+                                    : "A rendelés külső beszállítói (Iharos) tételt tartalmaz."}
+                        </p>
+                    </div>
+                </div>
+            )}
+
             <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                {hasB2BItems && order.status === 'PENDING' && (
+                    <div className="md:col-span-2">
+                        <PreApproveB2BButton
+                            orderId={order.id}
+                            status={order.status}
+                            b2bItems={b2bItems}
+                        />
+                    </div>
+                )}
                 <PaymentStatusUpdater 
                     orderId={order.id} 
                     currentPaymentStatus={order.paymentStatus || 'PENDING'} 

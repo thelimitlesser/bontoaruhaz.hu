@@ -330,6 +330,7 @@ function FilterLink({ label, value, param = 'status', active, searchParams }: { 
 function StatusBadge({ status }: { status: string }) {
     const styles: Record<string, { bg: string, text: string, border: string, dot: string }> = {
         PENDING: { bg: "bg-yellow-50 dark:bg-yellow-500/10", text: "text-yellow-700 dark:text-yellow-500", border: "border-yellow-200 dark:border-yellow-500/20", dot: "bg-yellow-400" },
+        ORDERED_FROM_SUPPLIER: { bg: "bg-fuchsia-50 dark:bg-fuchsia-500/10", text: "text-fuchsia-700 dark:text-fuchsia-400", border: "border-fuchsia-200 dark:border-fuchsia-500/20", dot: "bg-fuchsia-500" },
         PAID: { bg: "bg-blue-50 dark:bg-blue-500/10", text: "text-blue-700 dark:text-blue-500", border: "border-blue-200 dark:border-blue-500/20", dot: "bg-blue-400" },
         READY_FOR_PICKUP: { bg: "bg-orange-50 dark:bg-orange-500/10", text: "text-orange-700 dark:text-orange-500", border: "border-orange-200 dark:border-orange-500/20", dot: "bg-orange-400" },
         PROCESSING: { bg: "bg-purple-50 dark:bg-purple-500/10", text: "text-purple-700 dark:text-purple-500", border: "border-purple-200 dark:border-purple-500/20", dot: "bg-purple-400" },
@@ -341,6 +342,7 @@ function StatusBadge({ status }: { status: string }) {
 
     const labels: Record<string, string> = {
         PENDING: "Függőben",
+        ORDERED_FROM_SUPPLIER: "📦 Iharostól berendelve",
         PAID: "Fizetve",
         READY_FOR_PICKUP: "Átvehető",
         PROCESSING: "Feldolgozás alatt",

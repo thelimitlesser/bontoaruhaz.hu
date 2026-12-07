@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { stripe } from "@/lib/stripe";
-import { sendOrderReceivedEmail, sendOrderConfirmedEmail, sendOrderReadyForPickupEmail, sendOrderManualInvoiceEmail, sendAdminNewOrderNotification } from "@/lib/resend";
+import { sendOrderReceivedEmail, sendOrderConfirmedEmail, sendOrderReadyForPickupEmail, sendOrderManualInvoiceEmail, sendAdminNewOrderNotification, sendOrderOrderedFromSupplierEmail } from "@/lib/resend";
 import { createBillingoInvoice } from "@/lib/billingo";
 import { createPxpShipment } from "@/lib/shipping/pannon-xp";
 import { calculateShippingPriceForItems } from "@/lib/shipping/pxp-rates";
@@ -746,6 +746,49 @@ export async function changeOrderShippingMethod(orderId: string, newMethod: 'PIC
     } catch (error: any) {
         console.error("Error changing shipping method:", error);
         return { success: false, error: error.message || "Hiba történt a szállítási mód módosításakor." };
+    }
+}
+
+export async function preApproveB2BOrderAction(orderId: string) {
+    try {
+        const order = await prisma.order.findUnique({
+            where: { id: orderId },
+            include: { items: { include: { part: true } } }
+        });
+
+        if (!order) return { success: false, error: "A rendelés nem található." };
+        if (order.status !== 'PENDING') {
+            return { success: false, error: "Csak függőben lévő (PENDING) rendelésnél használható az előzetes jóváhagyás." };
+        }
+
+        // TODO: Ha megérkezik az Iharos & Goller B2B rendelés-API hozzáférés,
+        // itt hívjuk meg az automatikus beszállítói rendelés leadását a B2B tételekre!
+
+        await prisma.order.update({
+            where: { id: orderId },
+            data: {
+                status: 'ORDERED_FROM_SUPPLIER'
+            }
+        });
+
+        // Vevői értesítő e-mail kiküldése (számla és PXP címke még NEM készül!)
+        try {
+            const billingData = typeof order.billingAddress === 'string' ? JSON.parse(order.billingAddress) : (order.billingAddress || {});
+            const shippingData = typeof order.shippingAddress === 'string' ? JSON.parse(order.shippingAddress) : (order.shippingAddress || {});
+            const customerEmail = billingData.email || shippingData.email;
+            if (customerEmail) {
+                await sendOrderOrderedFromSupplierEmail(order, customerEmail);
+            }
+        } catch (emailErr) {
+            console.error("Failed to send ORDERED_FROM_SUPPLIER email:", emailErr);
+        }
+
+        revalidatePath(`/admin/orders/${orderId}`);
+        revalidatePath('/admin/orders');
+        return { success: true };
+    } catch (error: any) {
+        console.error("Error in preApproveB2BOrderAction:", error);
+        return { success: false, error: error.message || "Hiba történt az előzetes jóváhagyás során." };
     }
 }
 
