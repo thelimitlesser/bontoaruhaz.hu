@@ -521,33 +521,56 @@ export default async function ProductPage({
                     </div>
                   </div>
 
-                  {/* OEM Part Number / Cikkszám */}
-                  {product.sku && (
-                    <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 bg-background rounded-2xl border border-border flex items-start gap-2.5 sm:gap-3">
-                      <Factory className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">
-                          {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a" ? "Cikkszám" : "Gyári Cikkszám"}
+                  {/* Gyári Cikkszám (OE) + Hivatkozási szám */}
+                  {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a" ? (
+                    <>
+                      {/* B2B: Cikkszám = gyári OE szám(ok) */}
+                      {dbPart.oemNumbers && dbPart.oemNumbers.trim() && dbPart.oemNumbers.trim() !== "[]" && (
+                        <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 bg-background rounded-2xl border border-border flex items-start gap-2.5 sm:gap-3">
+                          <Factory className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">Cikkszám (OE)</div>
+                            <div className="font-mono text-xs sm:text-sm font-bold text-foreground mt-0.5 tracking-tight break-words select-all leading-snug">
+                              {dbPart.oemNumbers}
+                            </div>
+                          </div>
                         </div>
-                        <div className="font-mono text-sm sm:text-lg font-bold text-foreground mt-0.5 tracking-tight break-all select-all">
-                          {product.sku.toUpperCase()}
+                      )}
+                      {/* B2B: Hivatkozási szám = Iharos rendelési kód (sku) */}
+                      <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 bg-background rounded-2xl border border-border flex items-start gap-2 sm:gap-3">
+                        <Hash className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">Hivatkozási szám</div>
+                          <div className="font-mono text-sm sm:text-lg font-bold text-foreground mt-0.5 break-all select-all">
+                            {(product.sku || dbPart?.productCode || "-").toUpperCase()}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  )}
-
-                  {/* Reference code (Hivatkozási szám - csak saját bontott terméknél, hogy B2B-nél ne duplázódjon) */}
-                  {dbPart.partnerId !== "cc487120-a18a-472b-9fd0-f21a5631da2a" && (
-                    <div className={clsx(
-                      "p-3 sm:p-4 bg-background rounded-2xl border border-border flex items-start gap-2 sm:gap-3",
-                      !dbPart.engineCode ? "col-span-2 sm:col-span-1" : "col-span-1"
-                    )}>
-                      <Hash className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">Hivatkozási szám</div>
-                        <div className="font-mono text-sm sm:text-lg font-bold text-foreground mt-0.5">{dbPart?.productCode || "-"}</div>
+                    </>
+                  ) : (
+                    <>
+                      {product.sku && (
+                        <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 bg-background rounded-2xl border border-border flex items-start gap-2.5 sm:gap-3">
+                          <Factory className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">Gyári Cikkszám</div>
+                            <div className="font-mono text-sm sm:text-lg font-bold text-foreground mt-0.5 tracking-tight break-all select-all">
+                              {product.sku.toUpperCase()}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                      <div className={clsx(
+                        "p-3 sm:p-4 bg-background rounded-2xl border border-border flex items-start gap-2 sm:gap-3",
+                        !dbPart.engineCode ? "col-span-2 sm:col-span-1" : "col-span-1"
+                      )}>
+                        <Hash className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">Hivatkozási szám</div>
+                          <div className="font-mono text-sm sm:text-lg font-bold text-foreground mt-0.5">{dbPart?.productCode || "-"}</div>
+                        </div>
                       </div>
-                    </div>
+                    </>
                   )}
 
                   {/* Engine Code (Motorkód) */}
@@ -735,7 +758,9 @@ export default async function ProductPage({
                           <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
                         )}
                       </span>
-                      {remainingOnShelf} darab
+                      {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a"
+                        ? (product.quantity > 0 ? "Elérhető" : "Elfogyott")
+                        : `${remainingOnShelf} darab`}
                     </span>
                   </div>
 
@@ -781,11 +806,7 @@ export default async function ProductPage({
               Kérdésed van az alkatrésszel kapcsolatban?
             </h2>
             <p className="text-base text-muted leading-relaxed max-w-2xl mb-8">
-              <span className="font-bold text-foreground">
-                {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a"
-                  ? "Kérjük, hivatkozzon a termék cikkszámára!"
-                  : "Kérjük, hivatkozzon a termék hivatkozási számára!"}
-              </span>
+              <span className="font-bold text-foreground">Kérjük, hivatkozzon a termék hivatkozási számára!</span>
             </p>
 
                 <div className="flex justify-center w-full">
