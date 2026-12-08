@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { clsx } from "clsx";
-import { Box, Edit2, Trash2, X, AlertTriangle } from "lucide-react";
+import { Box, Edit2, Trash2, X, AlertTriangle, ExternalLink } from "lucide-react";
 import { ProductForm } from "@/components/admin/product-form";
 import { deleteProduct, updatePartStock } from "@/app/actions/product";
 import { useRouter } from "next/navigation";
@@ -93,8 +93,8 @@ export function InventoryTable({
                                             {part.partner?.businessName?.includes("Iharos") || part.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a" ? (
                                                 <div className="flex items-center gap-2">
                                                     {(part.productCode || part.sku) && (
-                                                        <div className="font-mono text-xs text-gray-700 bg-gray-100 inline-block px-2 py-1 rounded border border-gray-200">
-                                                            Cikkszám: {part.productCode || part.sku}
+                                                        <div className="font-mono text-xs text-gray-700 bg-gray-100 inline-block px-2 py-1 rounded border border-gray-200 select-all">
+                                                            Hiv. szám: {part.sku || part.productCode}
                                                         </div>
                                                     )}
                                                     <div className="text-[11px] font-bold text-purple-700 bg-purple-100 inline-block px-2 py-0.5 rounded border border-purple-200">
@@ -143,29 +143,46 @@ export function InventoryTable({
                                             )}
                                         </td>
                                         <td className="px-6 py-4 text-center">
-                                            <div className="flex flex-col items-center gap-2">
-                                                <div className="flex items-center bg-gray-50 border border-gray-200 rounded-lg overflow-hidden h-10">
-                                                    <button
-                                                        onClick={() => handleStockChange(part.id, Math.max(0, part.stock - 1))}
-                                                        className="px-3 hover:bg-gray-100 text-gray-600 transition-colors border-r border-gray-200"
-                                                    >-</button>
-                                                    <input
-                                                        type="number"
-                                                        value={part.stock}
-                                                        onChange={(e) => handleStockChange(part.id, parseInt(e.target.value) || 0)}
-                                                        className="w-12 text-center bg-transparent text-sm font-bold text-gray-900 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                                    />
-                                                    <button
-                                                        onClick={() => handleStockChange(part.id, part.stock + 1)}
-                                                        className="px-3 hover:bg-gray-100 text-gray-600 transition-colors border-l border-gray-200"
-                                                    >+</button>
+                                            {part.partner?.businessName?.includes("Iharos") || part.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a" ? (
+                                                <div className="flex flex-col items-center gap-1">
+                                                    {part.stock > 0 ? (
+                                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                            <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                                                            Elérhető
+                                                        </span>
+                                                    ) : (
+                                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200">
+                                                            <span className="w-2 h-2 rounded-full bg-red-500" />
+                                                            Elfogyott
+                                                        </span>
+                                                    )}
+                                                    <span className="text-[10px] text-gray-400 font-medium">Auto-szinkron</span>
                                                 </div>
-                                                {part.stock > 0 ? (
-                                                    <span className="text-[10px] font-bold text-green-600 uppercase tracking-tight">Készleten</span>
-                                                ) : (
-                                                    <span className="text-[10px] font-bold text-red-600 uppercase tracking-tight">Kifogyott</span>
-                                                )}
-                                            </div>
+                                            ) : (
+                                                <div className="flex flex-col items-center gap-2">
+                                                    <div className="flex items-center bg-gray-50 border border-gray-200 rounded-lg overflow-hidden h-10">
+                                                        <button
+                                                            onClick={() => handleStockChange(part.id, Math.max(0, part.stock - 1))}
+                                                            className="px-3 hover:bg-gray-100 text-gray-600 transition-colors border-r border-gray-200"
+                                                        >-</button>
+                                                        <input
+                                                            type="number"
+                                                            value={part.stock}
+                                                            onChange={(e) => handleStockChange(part.id, parseInt(e.target.value) || 0)}
+                                                            className="w-12 text-center bg-transparent text-sm font-bold text-gray-900 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                        />
+                                                        <button
+                                                            onClick={() => handleStockChange(part.id, part.stock + 1)}
+                                                            className="px-3 hover:bg-gray-100 text-gray-600 transition-colors border-l border-gray-200"
+                                                        >+</button>
+                                                    </div>
+                                                    {part.stock > 0 ? (
+                                                        <span className="text-[10px] font-bold text-green-600 uppercase tracking-tight">Készleten</span>
+                                                    ) : (
+                                                        <span className="text-[10px] font-bold text-red-600 uppercase tracking-tight">Kifogyott</span>
+                                                    )}
+                                                </div>
+                                            )}
                                         </td>
                                         <td className="px-6 py-4 text-right">
                                             {part.originalPrice && part.originalPrice > part.priceGross && (
@@ -181,18 +198,33 @@ export function InventoryTable({
                                             </div>
                                         </td>
                                         <td className="px-6 py-4 text-right">
-                                            <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <button
-                                                    onClick={() => setEditingProduct(part)}
-                                                    className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Szerkesztés" >
-                                                    <Edit2 className="w-5 h-5" />
-                                                </button>
-                                                <button
-                                                    onClick={() => setDeletingProductId(part.id)}
-                                                    className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Törlés" >
-                                                    <Trash2 className="w-5 h-5" />
-                                                </button>
-                                            </div>
+                                            {part.partner?.businessName?.includes("Iharos") || part.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a" ? (
+                                                <div className="flex justify-end">
+                                                    <a
+                                                        href={`/product/${part.id}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg transition-colors"
+                                                        title="Megnyitás a webáruházban"
+                                                    >
+                                                        <ExternalLink className="w-3.5 h-3.5" />
+                                                        Megtekintés
+                                                    </a>
+                                                </div>
+                                            ) : (
+                                                <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <button
+                                                        onClick={() => setEditingProduct(part)}
+                                                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Szerkesztés" >
+                                                        <Edit2 className="w-5 h-5" />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => setDeletingProductId(part.id)}
+                                                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Törlés" >
+                                                        <Trash2 className="w-5 h-5" />
+                                                    </button>
+                                                </div>
+                                            )}
                                         </td>
                                     </tr>
                                 ))
