@@ -695,12 +695,7 @@ export default async function ProductPage({
 
 
 
-                  {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a" ? (
-                    <div className="mt-2 text-xs sm:text-sm text-blue-600 font-bold flex items-center gap-2">
-                      <Truck className="w-4 h-4 shrink-0" />
-                      Külső raktár
-                    </div>
-                  ) : (
+                  {dbPart.partnerId !== "cc487120-a18a-472b-9fd0-f21a5631da2a" && (
                     <div className="mt-2 text-xs sm:text-sm text-emerald-600 font-bold flex items-center gap-2">
                       <Truck className="w-4 h-4 shrink-0" />
                       Raktárról azonnal szállítjuk
@@ -712,6 +707,12 @@ export default async function ProductPage({
 
                 {/* Stock & Buy Button */}
                 <div className="space-y-4">
+                  {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a" && (
+                    <div className="text-xs sm:text-sm text-blue-600 font-bold flex items-center gap-2">
+                      <Truck className="w-4 h-4 shrink-0" />
+                      Külső raktár
+                    </div>
+                  )}
                   <div className="flex items-center justify-between text-sm font-bold">
                     <span className="text-gray-600">Készleten:</span>
                     <span className="flex items-center gap-2 text-foreground">
