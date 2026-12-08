@@ -576,47 +576,56 @@ export default async function ProductPage({
                       Termékleírás
                     </h3>
                     <div className="text-foreground leading-relaxed max-w-none prose prose-p:text-foreground">
-                    {/* First line is the header, make it bold and stand out */}
-                    {dbPart.description && dbPart.description.split('\n').map((line, i) => (
-                      <p 
-                        key={i} 
-                        className={i === 0 ? "font-bold mb-6 text-lg uppercase tracking-tight" : "mb-2 text-foreground"}
-                      >
-                        {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a"
-                          ? line.replace(/\\n/g, '\n')
-                          : isDynamicNaming && i === 0 && contextBrand && contextModel
-                          ? (() => {
-                              const primaryBrand = brandObj?.name || "";
-                              const primaryModel = modelObj?.name || "";
-                              let newHeader = line.replace(/\\n/g, '\n');
-                              
-                              if (primaryBrand && primaryModel) {
-                                  const primaryFull = `${primaryBrand} ${primaryModel}`;
-                                  if (newHeader.toLowerCase().includes(primaryFull.toLowerCase())) {
-                                      const regex = new RegExp(primaryFull.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-                                      newHeader = newHeader.replace(regex, `${contextBrand.name} ${contextModel.name}`);
-                                  } else if (newHeader.toLowerCase().includes(primaryBrand.toLowerCase())) {
-                                      const regex = new RegExp(primaryBrand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-                                      newHeader = newHeader.replace(regex, contextBrand.name);
-                                  }
-                              }
+                    {/* B2B terméknél: dinamikus fejléc a pontos, keresett autóhoz igazított terméknévvel + alatta a leírás */}
+                    {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a" ? (
+                      <>
+                        <p className="font-bold mb-4 text-lg uppercase tracking-tight">
+                          ELADÓ ÚJ, UTÁNGYÁRTOTT {finalDisplayName.toUpperCase()}
+                        </p>
+                        <p className="mb-2 text-foreground">
+                          Új, utángyártott alkatrész.
+                        </p>
+                      </>
+                    ) : (
+                      dbPart.description && dbPart.description.split('\n').map((line, i) => (
+                        <p 
+                          key={i} 
+                          className={i === 0 ? "font-bold mb-6 text-lg uppercase tracking-tight" : "mb-2 text-foreground"}
+                        >
+                          {isDynamicNaming && i === 0 && contextBrand && contextModel
+                            ? (() => {
+                                const primaryBrand = brandObj?.name || "";
+                                const primaryModel = modelObj?.name || "";
+                                let newHeader = line.replace(/\\n/g, '\n');
+                                
+                                if (primaryBrand && primaryModel) {
+                                    const primaryFull = `${primaryBrand} ${primaryModel}`;
+                                    if (newHeader.toLowerCase().includes(primaryFull.toLowerCase())) {
+                                        const regex = new RegExp(primaryFull.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+                                        newHeader = newHeader.replace(regex, `${contextBrand.name} ${contextModel.name}`);
+                                    } else if (newHeader.toLowerCase().includes(primaryBrand.toLowerCase())) {
+                                        const regex = new RegExp(primaryBrand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+                                        newHeader = newHeader.replace(regex, contextBrand.name);
+                                    }
+                                }
 
-                              // NEW: Also replace year range in the description header
-                              const yearRegex = /\(\??\d{4}\s*-\s*\??\d{4}\)|\(\??\d{4}-től\)|\(\??\d{4}-ig\)/g;
-                              if (yearRegex.test(newHeader)) {
-                                  newHeader = newHeader.replace(yearRegex, yearString ? `(${yearString})` : '');
-                              }
+                                // NEW: Also replace year range in the description header
+                                const yearRegex = /\(\??\d{4}\s*-\s*\??\d{4}\)|\(\??\d{4}-től\)|\(\??\d{4}-ig\)/g;
+                                if (yearRegex.test(newHeader)) {
+                                    newHeader = newHeader.replace(yearRegex, yearString ? `(${yearString})` : '');
+                                }
 
-                              // Fallback if no swap happened
-                              if (newHeader === line && !newHeader.toLowerCase().includes(contextBrand.name.toLowerCase())) {
-                                  return `ELADÓ GYÁRI ${normalizedCondition === 'USED' || normalizedCondition === 'HASZNÁLT' ? 'HASZNÁLT' : normalizedCondition === 'NEW' || normalizedCondition === 'ÚJ' ? 'ÚJ' : 'FELÚJÍTOTT'} ${contextBrand.name.toUpperCase()} ${contextModel.name.toUpperCase()} ${partItemName?.toUpperCase() || ''} ${yearString ? `(${yearString})` : ''}`;
-                              }
+                                // Fallback if no swap happened
+                                if (newHeader === line && !newHeader.toLowerCase().includes(contextBrand.name.toLowerCase())) {
+                                    return `ELADÓ GYÁRI ${normalizedCondition === 'USED' || normalizedCondition === 'HASZNÁLT' ? 'HASZNÁLT' : normalizedCondition === 'NEW' || normalizedCondition === 'ÚJ' ? 'ÚJ' : 'FELÚJÍTOTT'} ${contextBrand.name.toUpperCase()} ${contextModel.name.toUpperCase()} ${partItemName?.toUpperCase() || ''} ${yearString ? `(${yearString})` : ''}`;
+                                }
 
-                              return newHeader.toUpperCase();
-                            })()
-                          : line.replace(/\\n/g, '\n')}
-                      </p>
-                    ))}
+                                return newHeader.toUpperCase();
+                              })()
+                            : line.replace(/\\n/g, '\n')}
+                        </p>
+                      ))
+                    )}
 
                     {/* Meta-info icons below the text */}
                     <div className="mt-8 pt-6 border-t border-border space-y-4 text-sm italic">
