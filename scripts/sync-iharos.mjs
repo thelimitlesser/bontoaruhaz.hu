@@ -398,6 +398,22 @@ async function main() {
     console.log(`   -> ${oeBySzallkod.size} alkatrészhez találtunk gyári OE számokat.`);
   }
 
+  // 4b. ARUTIP.dbf (Több autótípus kompatibilitás) beolvasása
+  console.log("4b. ARUTIP.dbf (kompatibilis járművek) beolvasása...");
+  const arutipByCode = new Map();
+  const arutipPath = path.join(DEFAULT_IHAROS_DIR, "ARUTIP.dbf");
+  if (fs.existsSync(arutipPath)) {
+    const arutipRows = readDbf(arutipPath, new Set(["ACS", "AKOD", "GKKOD"]));
+    for (const r of arutipRows) {
+      const code = r.ACS + r.AKOD;
+      if (!code || !r.GKKOD) continue;
+      if (!arutipByCode.has(code)) arutipByCode.set(code, new Set());
+      const set = arutipByCode.get(code);
+      if (set.size < 25) set.add(r.GKKOD); // Max 25 kompatibilis típus / alkatrész a DB sebességéért
+    }
+    console.log(`   -> ${arutipByCode.size} termékhez betöltve az ARUTIP kompatibilitás.`);
+  }
+
   // 5. ARUK.dbf feldolgozása (1. menet: váltószámok gyűjtése IGKOD alapján; 2. menet: fő termékek)
   console.log("5. ARUK.dbf beolvasása...");
   const arukRows = readDbf(
@@ -527,6 +543,46 @@ async function main() {
     const res = await prisma.part.createMany({ data: chunk, skipDuplicates: true });
     inserted += res.count;
     console.log(`   Betöltve: ${inserted} / ${toCreate.length}...`);
+  }
+
+  // Kompatibilis járművek (PartCompatibility) feltöltése az új tételekhez az ARUTIP.dbf alapján
+  if (toCreate.length > 0 && arutipByCode.size > 0) {
+    console.log("6. Kompatibilis járművek (PartCompatibility) feltöltése...");
+    const createdSkus = toCreate.map(c => c.sku);
+    const createdParts = await prisma.part.findMany({
+      where: { partnerId: IHAROS_PARTNER_ID, sku: { in: createdSkus } },
+      select: { id: true, sku: true, brandId: true, modelId: true }
+    });
+    const compatRows = [];
+    for (const p of createdParts) {
+      const gkkods = arutipByCode.get(p.sku || "");
+      if (!gkkods || gkkods.size <= 1) continue;
+      const seenModels = new Set(p.modelId ? [p.modelId] : []);
+      for (const gk of gkkods) {
+        const gPrefix = gk.slice(0, 3);
+        const cBrandId = GYAR_TO_BRAND[gPrefix];
+        if (!cBrandId) continue;
+        const cTipus = tipusMap.get(gk);
+        if (!cTipus) continue;
+        const cModelId = matchModel(cBrandId, cTipus.clean);
+        if (!cModelId || seenModels.has(cModelId)) continue;
+        seenModels.add(cModelId);
+        compatRows.push({
+          partId: p.id,
+          brandId: cBrandId,
+          modelId: cModelId,
+          yearFrom: cTipus.yearFrom,
+          yearTo: cTipus.yearTo
+        });
+      }
+    }
+    let compatInserted = 0;
+    for (let i = 0; i < compatRows.length; i += 500) {
+      const chunk = compatRows.slice(i, i + 500);
+      const res = await prisma.partCompatibility.createMany({ data: chunk, skipDuplicates: true });
+      compatInserted += res.count;
+    }
+    console.log(`   -> ${compatInserted} db kompatibilis járműkapcsolat létrehozva!`);
   }
 
   // Updates

@@ -572,7 +572,9 @@ export default async function ProductPage({
                         key={i} 
                         className={i === 0 ? "font-bold mb-6 text-lg uppercase tracking-tight" : "mb-2 text-foreground"}
                       >
-                        {isDynamicNaming && i === 0 && contextBrand && contextModel
+                        {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a"
+                          ? line.replace(/\\n/g, '\n')
+                          : isDynamicNaming && i === 0 && contextBrand && contextModel
                           ? (() => {
                               const primaryBrand = brandObj?.name || "";
                               const primaryModel = modelObj?.name || "";
