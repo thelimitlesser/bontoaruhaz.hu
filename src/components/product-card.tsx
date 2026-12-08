@@ -222,12 +222,6 @@ export function ProductCard({
                                 <span>{yearRange}</span>
                             </div>
                         )}
-                        {product?.isCompatibilityMatch && (
-                            <div className="flex items-center gap-1 text-[10px] font-black text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/30 uppercase tracking-widest animate-in fade-in zoom-in duration-300">
-                                <CheckCircle2 className="w-3 h-3 stroke-[2.5]" />
-                                <span>Ellenőrzött illeszkedés</span>
-                            </div>
-                        )}
                     </div>
 
                     <div className="mt-auto flex items-end justify-between">
