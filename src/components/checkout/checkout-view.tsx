@@ -61,6 +61,7 @@ export default function CheckoutView() {
 
     const shippingCost = shippingData.finalCost;
     const grandTotal = totalPrice + (shippingMethod === 'delivery' ? shippingCost : 0);
+    const hasExternalB2B = items.some((it: any) => (it.condition || "").toString().toLowerCase() === "új" || (it.condition || "").toString().toUpperCase() === "NEW");
 
     const validateTaxNumber = (tax: string) => /^\d{8}-\d{1}-\d{2}$/.test(tax);
 
@@ -273,6 +274,14 @@ export default function CheckoutView() {
                                 Szállítási mód
                             </h2>
                             <div className="space-y-4">
+                                {hasExternalB2B && (
+                                    <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-semibold flex items-start gap-2.5">
+                                        <Truck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                                        <span>
+                                            A kosár külső raktáras új alkatrészt is tartalmaz, ezért a rendelés várható kiszállítási / átvételi ideje <strong>2–4 munkanap</strong>.
+                                        </span>
+                                    </div>
+                                )}
                                 <div
                                     onClick={() => setShippingMethod('delivery')}
                                     className={`relative border-2 rounded-xl p-4 flex items-center justify-between gap-4 cursor-pointer transition-all ${shippingMethod === 'delivery' ? "bg-orange-500/10 border-[var(--color-primary)] shadow-[0_0_20px_-5px_rgba(219,81,60,0.3)]" : "bg-white dark:bg-zinc-900 border-gray-300 hover:border-gray-400"}`}
@@ -283,7 +292,9 @@ export default function CheckoutView() {
                                         </div>
                                         <div className="min-w-0">
                                             <h4 className="text-gray-900 font-bold text-sm">Pannon XP Futárszolgálat</h4>
-                                            <p className="text-gray-600 font-medium text-[11px] leading-snug">Kiszállítás 1-3 munkanap alatt</p>
+                                            <p className="text-gray-600 font-medium text-[11px] leading-snug">
+                                                {hasExternalB2B ? "Kiszállítás 2-4 munkanap alatt (külső raktáras tétel miatt)" : "Kiszállítás 1-3 munkanap alatt"}
+                                            </p>
                                         </div>
                                     </div>
                                     <div className="text-right shrink-0">
