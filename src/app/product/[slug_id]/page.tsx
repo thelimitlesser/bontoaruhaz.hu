@@ -612,7 +612,12 @@ export default async function ProductPage({
                         <div className="p-2 bg-foreground/[0.03] rounded-lg">
                           <Truck className="w-4 h-4 text-[var(--color-primary)]" />
                         </div>
-                        <p className="text-foreground">Szállítási idő: <span className="font-black">1-3 munkanap.</span></p>
+                        <p className="text-foreground">
+                          Szállítási idő:{" "}
+                          <span className="font-black">
+                            {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a" ? "2-4 munkanap." : "1-3 munkanap."}
+                          </span>
+                        </p>
                       </div>
                     </div>
                     </div>
@@ -681,7 +686,7 @@ export default async function ProductPage({
                   {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a" ? (
                     <div className="mt-2 text-xs sm:text-sm text-blue-600 font-bold flex items-center gap-2">
                       <Truck className="w-4 h-4 shrink-0" />
-                      Külső raktárról – Várható szállítás: 2-4 munkanap
+                      Külső raktár
                     </div>
                   ) : (
                     <div className="mt-2 text-xs sm:text-sm text-emerald-600 font-bold flex items-center gap-2">
