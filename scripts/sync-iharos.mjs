@@ -257,42 +257,219 @@ function buildModelMatcher(dbModels) {
   };
 }
 
+// Kizárt árucsoportok (nem autóalkatrész / katalógus / műhely segédanyag)
+const EXCLUDED_ACS = new Set(["KAT", "TEL", "MSA", "SZE", "ZZZ", "CSA", "CSK", "BU1"]);
+
 function matchPartItem(acs, anev, partItemsBySub) {
   const n = norm(anev);
-  const isBal = /\b(bal|b |bl)\b/.test(n);
-  const isJobb = /\b(jobb|j |jb)\b/.test(n);
-  const isElso = /\b(elso|e )\b/.test(n);
-  const isHatso = /\b(hatso|h )\b/.test(n);
+  const isBal = /\b(bal|b|bl)\b/.test(n);
+  const isJobb = /\b(jobb|j|jb)\b/.test(n);
+  const isElso = /\b(elso|e)\b/.test(n);
+  const isHatso = /\b(hatso|h)\b/.test(n);
 
+  // 1. Ablakemelő (AEM)
   if (acs === "AEM") {
-    if (isBal && isHatso) return "pi-winm-3";
-    if (isJobb && isHatso) return "pi-winm-4";
-    if (isJobb) return "pi-winm-2";
-    return "pi-winm-1";
+    if (isBal && isHatso) return { partItemId: "pi-winm-3", subcategoryId: "sc-interior-3", categoryId: "interior" };
+    if (isJobb && isHatso) return { partItemId: "pi-winm-4", subcategoryId: "sc-interior-3", categoryId: "interior" };
+    if (isJobb) return { partItemId: "pi-winm-2", subcategoryId: "sc-interior-3", categoryId: "interior" };
+    return { partItemId: "pi-winm-1", subcategoryId: "sc-interior-3", categoryId: "interior" };
   }
+
+  // 2. Fényszóró (FSZ)
   if (acs === "FSZ") {
-    if (isJobb) return "pi-light-2";
-    return "pi-light-1";
-  }
-  if (acs === "VTK") {
-    if (n.includes("tukorlap") || n.includes("uveg")) return "pi-mir-3";
-    if (isJobb) return "pi-mir-2";
-    return "pi-mir-1";
-  }
-  if (acs === "HUT") return "pi-hood-8";
-  if (acs === "HVI") return "vizhuto";
-  if (acs === "HLK") return "pi-ac-1";
-  if (acs === "LOK") {
-    if (n.includes("diszlec")) return "pi-bump-11";
-    if (n.includes("vonoszem")) return "pi-bump-12";
-    if (n.includes("tarto") || n.includes("konzol")) return "pi-bump-10";
-    if (isHatso) {
-      const rear = partItemsBySub.get("sc-body-2")?.find(i => norm(i.name).includes("hatso lokharito"));
-      if (rear) return rear.id;
+    if (n.includes("kodlampa") || n.includes("kodfeny")) {
+      return { partItemId: isJobb ? "pi-fog-2" : "pi-fog-1", subcategoryId: "sc-lights-3", categoryId: "lights" };
     }
-    return "pi-bump-1";
+    if (n.includes("iranyjelzo") || n.includes("index")) {
+      return { partItemId: isJobb ? "pi-ind-2" : "pi-ind-1", subcategoryId: "sc-lights-4", categoryId: "lights" };
+    }
+    return { partItemId: isJobb ? "pi-light-2" : "pi-light-1", subcategoryId: "sc-lights-1", categoryId: "lights" };
   }
+
+  // 3. Műanyag világítótestek - hátsó lámpa, ködlámpa, index, pótféklámpa (MUL)
+  if (acs === "MUL") {
+    if (n.includes("potfek") || n.includes("3 fek") || n.includes("harmadik")) {
+      return { partItemId: "pi-hlight-5", subcategoryId: "sc-lights-2", categoryId: "lights" };
+    }
+    if (n.includes("kodlampa") || n.includes("kodfeny") || n.includes("kodzaro")) {
+      if (isHatso) return { partItemId: "pi-fog-3", subcategoryId: "sc-lights-3", categoryId: "lights" };
+      return { partItemId: isJobb ? "pi-fog-2" : "pi-fog-1", subcategoryId: "sc-lights-3", categoryId: "lights" };
+    }
+    if (n.includes("tukor")) {
+      return { partItemId: "pi-ind-4", subcategoryId: "sc-lights-4", categoryId: "lights" };
+    }
+    if (n.includes("oldal") && (n.includes("iranyjelzo") || n.includes("index") || n.includes("villogo"))) {
+      return { partItemId: "pi-ind-3", subcategoryId: "sc-lights-4", categoryId: "lights" };
+    }
+    if (n.includes("iranyjelzo") || n.includes("index") || n.includes("villogo")) {
+      return { partItemId: isJobb ? "pi-ind-2" : "pi-ind-1", subcategoryId: "sc-lights-4", categoryId: "lights" };
+    }
+    if (n.includes("hatso") || n.includes("lampa")) {
+      if (n.includes("belso") || n.includes("csomagter") || n.includes("ajto")) {
+        return { partItemId: isJobb ? "pi-hlight-4" : "pi-hlight-3", subcategoryId: "sc-lights-2", categoryId: "lights" };
+      }
+      return { partItemId: isJobb ? "pi-hlight-2" : "pi-hlight-1", subcategoryId: "sc-lights-2", categoryId: "lights" };
+    }
+    return { partItemId: isJobb ? "pi-hlight-2" : "pi-hlight-1", subcategoryId: "sc-lights-2", categoryId: "lights" };
+  }
+
+  // 4. Visszapillantó tükör (VTK)
+  if (acs === "VTK") {
+    if (n.includes("tukorlap") || n.includes("uveg")) {
+      return { partItemId: "pi-mir-3", subcategoryId: "sc-glass-3", categoryId: "glass" };
+    }
+    return { partItemId: isJobb ? "pi-mir-2" : "pi-mir-1", subcategoryId: "sc-glass-3", categoryId: "glass" };
+  }
+
+  // 5. Hűtőrács (HUT)
+  if (acs === "HUT") {
+    return { partItemId: "pi-hood-8", subcategoryId: "sc-body-3", categoryId: "body-exterior" };
+  }
+
+  // 6. Lökhárító és alkatrészei (LOK)
+  if (acs === "LOK") {
+    if (n.includes("diszlec")) return { partItemId: "pi-bump-11", subcategoryId: "sc-body-2", categoryId: "body-exterior" };
+    if (n.includes("vonoszem")) return { partItemId: "pi-bump-12", subcategoryId: "sc-body-2", categoryId: "body-exterior" };
+    if (n.includes("tarto") || n.includes("konzol")) return { partItemId: "pi-bump-10", subcategoryId: "sc-body-2", categoryId: "body-exterior" };
+    if (n.includes("racs") && (n.includes("kod") || isBal || isJobb || n.includes("oldal"))) {
+      return { partItemId: "pi-bump-6", subcategoryId: "sc-body-2", categoryId: "body-exterior" };
+    }
+    if (n.includes("racs")) return { partItemId: "pi-bump-5", subcategoryId: "sc-body-2", categoryId: "body-exterior" };
+    if (isHatso) return { partItemId: "pi-bump-3", subcategoryId: "sc-body-2", categoryId: "body-exterior" };
+    return { partItemId: "pi-bump-1", subcategoryId: "sc-body-2", categoryId: "body-exterior" };
+  }
+
+  // 7. Karosszéria elemek (KAR)
+  if (acs === "KAR") {
+    if (n.includes("motorvedo") || n.includes("also boritas") || n.includes("haspancel")) {
+      return { partItemId: "pi-eng-n-10", subcategoryId: "sc-engine-7", categoryId: "engine" };
+    }
+    if (n.includes("dobbetet") || n.includes("sarfogo") || n.includes("kerekjarati")) {
+      if (isHatso) return { partItemId: isJobb ? "pi-fend-8" : "pi-fend-7", subcategoryId: "sc-body-4", categoryId: "body-exterior" };
+      return { partItemId: isJobb ? "pi-fend-6" : "pi-fend-5", subcategoryId: "sc-body-4", categoryId: "body-exterior" };
+    }
+    if (n.includes("zarhid") || n.includes("homlokfal") || n.includes("huto tarto")) {
+      return { partItemId: "pi-lockh-1", subcategoryId: "sc-body-6", categoryId: "body-exterior" };
+    }
+    if (n.includes("motorhazteto") || n.includes("gephazteto")) {
+      if (n.includes("zsaner")) return { partItemId: isJobb ? "pi-hood-3" : "pi-hood-2", subcategoryId: "sc-body-3", categoryId: "body-exterior" };
+      if (n.includes("szigetel")) return { partItemId: "pi-hood-5", subcategoryId: "sc-body-3", categoryId: "body-exterior" };
+      return { partItemId: "pi-hood-1", subcategoryId: "sc-body-3", categoryId: "body-exterior" };
+    }
+    if (n.includes("sarvedo")) {
+      if (isHatso) return { partItemId: isJobb ? "pi-fend-4" : "pi-fend-3", subcategoryId: "sc-body-4", categoryId: "body-exterior" };
+      return { partItemId: isJobb ? "pi-fend-2" : "pi-fend-1", subcategoryId: "sc-body-4", categoryId: "body-exterior" };
+    }
+    if (n.includes("kuszob")) {
+      return { partItemId: isJobb ? "pi-body-7-2" : "pi-body-7-1", subcategoryId: "sc-body-7", categoryId: "body-exterior" };
+    }
+    if (n.includes("csomagter") && n.includes("ajto")) {
+      return { partItemId: "pi-trunk-2", subcategoryId: "sc-body-5", categoryId: "body-exterior" };
+    }
+    if (n.includes("ajto")) {
+      if (isHatso) return { partItemId: isJobb ? "pi-door-7" : "pi-door-3", subcategoryId: "subcat-body-exterior-1000", categoryId: "body-exterior" };
+      return { partItemId: isJobb ? "pi-door-5" : "pi-door-1", subcategoryId: "subcat-body-exterior-1000", categoryId: "body-exterior" };
+    }
+  }
+
+  // 8. Karosszéria javító elemek - sárvédő ív, küszöb (KAJ)
+  if (acs === "KAJ") {
+    if (n.includes("kuszob")) {
+      return { partItemId: isJobb ? "pi-body-7-2" : "pi-body-7-1", subcategoryId: "sc-body-7", categoryId: "body-exterior" };
+    }
+    if (n.includes("sarvedo") || n.includes("javitoiv") || n.includes("kerekiv")) {
+      if (isElso) return { partItemId: isJobb ? "pi-fend-2" : "pi-fend-1", subcategoryId: "sc-body-4", categoryId: "body-exterior" };
+      return { partItemId: isJobb ? "pi-fend-4" : "pi-fend-3", subcategoryId: "sc-body-4", categoryId: "body-exterior" };
+    }
+  }
+
+  // 9. Gázrugó, teleszkóp (GRU)
+  if (acs === "GRU") {
+    if (n.includes("motorhaz") || n.includes("gephaz")) {
+      return { partItemId: "pi-strut-2", subcategoryId: "sc-body-other-3", categoryId: "body-other" };
+    }
+    return { partItemId: "pi-strut-1", subcategoryId: "sc-body-other-3", categoryId: "body-other" };
+  }
+
+  // 10. Ablaktörlők (ATL)
+  if (acs === "ATL") {
+    if (isHatso) return { partItemId: "pi-wiper-5", subcategoryId: "sc-body-other-2", categoryId: "body-other" };
+    return { partItemId: "pi-wiper-4", subcategoryId: "sc-body-other-2", categoryId: "body-other" };
+  }
+
+  // 11. Műanyag oldaldíszek (MUA)
+  if (acs === "MUA") {
+    if (n.includes("kuszob")) return { partItemId: "pi-trim-4", subcategoryId: "sc-body-other-1", categoryId: "body-other" };
+    if (n.includes("sarvedo")) return { partItemId: "pi-fend-9", subcategoryId: "sc-body-4", categoryId: "body-exterior" };
+    if (isHatso) return { partItemId: "pi-trim-2", subcategoryId: "sc-body-other-1", categoryId: "body-other" };
+    return { partItemId: "pi-trim-1", subcategoryId: "sc-body-other-1", categoryId: "body-other" };
+  }
+
+  // 12. Patentek (PAT)
+  if (acs === "PAT") {
+    return { partItemId: "pi-oth-gen-3", subcategoryId: "sc-other-1", categoryId: "other" };
+  }
+
+  // 13. Hűtés-fűtés (HVI, HLK, HLE, FRA, VKP, TAR)
+  if (acs === "HVI") return { partItemId: "vizhuto", subcategoryId: "sc-cooling-1", categoryId: "cooling" };
+  if (acs === "HLK") return { partItemId: "pi-ac-1", subcategoryId: "sc-cooling-2", categoryId: "cooling" };
+  if (acs === "HLE") return { partItemId: "pi-turbo-4", subcategoryId: "turbo", categoryId: "engine" };
+  if (acs === "FRA") return { partItemId: "pi-heat-2", subcategoryId: "sc-cooling-3", categoryId: "cooling" };
+  if (acs === "VKP") {
+    if (n.includes("futo") || n.includes("utaster") || n.includes("belt")) {
+      return { partItemId: "pi-heat-1", subcategoryId: "sc-cooling-3", categoryId: "cooling" };
+    }
+    return { partItemId: "pi-cool-2", subcategoryId: "sc-cooling-1", categoryId: "cooling" };
+  }
+  if (acs === "TAR") {
+    if (n.includes("ablakmoso") || n.includes("moso")) {
+      return { partItemId: "pi-wiper-6", subcategoryId: "sc-body-other-2", categoryId: "body-other" };
+    }
+    return { partItemId: "pi-cool-3", subcategoryId: "sc-cooling-1", categoryId: "cooling" };
+  }
+
+  // 14. Olajteknő (OTE), Zárak/kilincsek (ZKI), Gyújtáskapcsoló (KGY), Kuplung (KUP)
+  if (acs === "OTE") return { partItemId: "pi-lub-1", subcategoryId: "sc-engine-9", categoryId: "engine" };
+  if (acs === "ZKI") {
+    if (n.includes("belso")) return { partItemId: "pi-lock-6", subcategoryId: "sc-locks-1", categoryId: "locks" };
+    if (n.includes("kilincs")) return { partItemId: "pi-lock-5", subcategoryId: "sc-locks-1", categoryId: "locks" };
+    if (n.includes("csomagter")) return { partItemId: "pi-trunk-4", subcategoryId: "sc-body-5", categoryId: "body-exterior" };
+    if (n.includes("motorhaz")) return { partItemId: "pi-hood-4", subcategoryId: "sc-body-3", categoryId: "body-exterior" };
+  }
+  if (acs === "KGY") return { partItemId: "pi-ignit-1", subcategoryId: "sc-locks-2", categoryId: "locks" };
+  if (acs === "KUP") return { partItemId: "pi-clutch-1", subcategoryId: "sc-trans-3", categoryId: "transmission" };
+
   return null;
+}
+
+// Kizárólag 100%-osan egyértelmű, autós szakmai rövidítések kibontása
+// (Minden kétértelmű rövidítést, pl. fény. / el. / áll. szándékosan érintetlenül hagyunk!)
+function cleanIharosName(raw) {
+  if (!raw) return "";
+  let s = raw.replace(/\s+/g, " ").trim();
+  const safeReplacements = [
+    [/\bkpl\./gi, "komplett"],
+    [/\bfűth\./gi, "fűthető"],
+    [/\bdomb\./gi, "domború"],
+    [/\blökh\./gi, "lökhárító"],
+    [/\bállíth\./gi, "állítható"],
+    [/\baszf\./gi, "aszférikus"],
+    [/\bműa\./gi, "műanyag"],
+    [/\bnélk\./gi, "nélkül"],
+    [/\bcserélh\./gi, "cserélhető"],
+    [/\bbelülr\./gi, "belülről"],
+    [/\belektr\./gi, "elektromos"],
+    [/\bsárv\./gi, "sárvédő"],
+    [/\bködl\./gi, "ködlámpa"],
+    [/\bmot\.\s*nélk\./gi, "motor nélkül"],
+    [/\bajt\./gi, "ajtós"],
+    [/^VTK\b/, "Külső tükör"],
+    [/^FSZ\b/, "Fényszóró"],
+  ];
+  for (const [regex, replacement] of safeReplacements) {
+    s = s.replace(regex, replacement);
+  }
+  return s.replace(/\s+/g, " ").trim();
 }
 
 function calcSellingPrice(kiskerNetto) {
@@ -432,13 +609,18 @@ async function main() {
 
   const toCreate = [];
   const toUpdate = [];
-  let stats = { totalMainInStock: 0, matchedBrand: 0, matchedModel: 0, universal: 0, skippedBrand: 0 };
+  let stats = { totalMainInStock: 0, excludedAcs: 0, matchedBrand: 0, matchedModel: 0, matchedPartItem: 0, universal: 0, skippedBrand: 0 };
 
   for (const r of arukRows) {
     if (r.ATOR !== "F" || r.MEGSZUNT !== "F") continue;
     const fullCode = r.ACS + r.AKOD;
     const stockInfo = stockMap.get(fullCode);
     if (!stockInfo || !stockInfo.inStock) continue;
+
+    if (EXCLUDED_ACS.has(r.ACS) || (r.ANEV || "").toLowerCase().includes("ld. katalogus")) {
+      stats.excludedAcs++;
+      continue;
+    }
 
     stats.totalMainInStock++;
 
@@ -460,7 +642,11 @@ async function main() {
     if (modelId) stats.matchedModel++;
 
     const cfg = ACS_CONFIG[r.ACS] || { categoryId: "other", subcategoryId: null, l: 35, w: 25, h: 15, shippingPrice: 3800 };
-    const partItemId = matchPartItem(r.ACS, r.ANEV, partItemsBySub);
+    const itemMatch = matchPartItem(r.ACS, r.ANEV, partItemsBySub);
+    const partItemId = itemMatch?.partItemId || null;
+    const categoryId = itemMatch?.categoryId || cfg.categoryId;
+    const subcategoryId = itemMatch?.subcategoryId || cfg.subcategoryId;
+    if (partItemId) stats.matchedPartItem++;
     const sellingPrice = calcSellingPrice(stockInfo.kisker);
     const weight = parseFloat(r.SULY) > 0 ? Math.round(parseFloat(r.SULY) * 100) / 100 : 1.0;
 
@@ -468,7 +654,7 @@ async function main() {
       ? ` (${tinfo.yearFrom}-${tinfo.yearTo})`
       : tinfo.yearFrom ? ` (${tinfo.yearFrom}-)` : "";
     const modelSuffix = tinfo.clean ? ` - ${tinfo.clean}${yearSuffix}` : "";
-    const finalName = `${r.ANEV}${modelSuffix}`.trim();
+    const finalName = `${cleanIharosName(r.ANEV)}${modelSuffix}`.trim();
 
     // Összefűzzük a gyári OE számokat (OEKLKOD.dbf - a fő AKOD-ra és az összes IGKOD váltószámra is!) + a belső váltószámokat
     const oeSet = new Set();
@@ -507,8 +693,8 @@ async function main() {
         isUniversal,
         brandId,
         modelId,
-        categoryId: cfg.categoryId,
-        subcategoryId: cfg.subcategoryId,
+        categoryId,
+        subcategoryId,
         partItemId,
         yearFrom: tinfo.yearFrom,
         yearTo: tinfo.yearTo,
