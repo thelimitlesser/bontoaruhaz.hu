@@ -160,6 +160,15 @@ export function ProductCard({
                         {(() => {
                             if (!product?.name) return "Név nélküli termék";
                             if (!product.isCompatibilityMatch || !contextBrandName || !contextModelName) return product.name;
+
+                            // B2B formátum ("Műszaki név - Autó (Évjárat)"): őrizzük meg a pontos műszaki nevet, csak az autót + évjáratot cseréljük!
+                            if (product.name.includes(" - ")) {
+                                const techPart = product.name.split(" - ")[0].trim();
+                                const yr = (product.yearFrom && product.yearTo)
+                                    ? ` (${product.yearFrom}-${product.yearTo})`
+                                    : product.yearFrom ? ` (${product.yearFrom}-)` : product.yearTo ? ` (-${product.yearTo})` : "";
+                                return `${techPart} - ${contextBrandName} ${contextModelName}${yr}`;
+                            }
                             
                             // Note: We used to use partItemName directly, but that strips manual segments like "Facelift".
                             // Now we fall back to the replacement logic below which is more robust.

@@ -241,35 +241,45 @@ export default async function ProductPage({
   // Re-generate product name if dynamic
   let finalDisplayName = dbPart.name;
   if (isDynamicNaming && contextBrand && contextModel) {
-    const primaryBrand = brandObj?.name || "";
-    const primaryModel = modelObj?.name || "";
-    
-    if (primaryBrand && primaryModel) {
-      const primaryFull = `${primaryBrand} ${primaryModel}`;
-      if (finalDisplayName.toLowerCase().includes(primaryFull.toLowerCase())) {
-        const regex = new RegExp(primaryFull.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-        finalDisplayName = finalDisplayName.replace(regex, `${contextBrand.name} ${contextModel.name}`);
-      } else if (finalDisplayName.toLowerCase().includes(primaryBrand.toLowerCase())) {
-        const regex = new RegExp(primaryBrand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-        finalDisplayName = finalDisplayName.replace(regex, contextBrand.name);
-      }
-    }
-    
-    // Fallback: Prepend if no swap happened or brands/models missing in original name
-    if (finalDisplayName === dbPart.name && !finalDisplayName.toLowerCase().startsWith(contextBrand.name.toLowerCase())) {
-      finalDisplayName = `${contextBrand.name} ${contextModel.name} ${partItemName || dbPart.name}`;
-    }
-
-    // NEW: Replace the year range if it exists in the name
-    if (displayYearFrom || displayYearTo) {
-      const newYearStr = (displayYearFrom && displayYearTo) 
-        ? `(${displayYearFrom} - ${displayYearTo})` 
-        : displayYearFrom ? `(${displayYearFrom}-)` : `(-${displayYearTo})`;
+    if (dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a") {
+      // B2B terméknél: megőrizzük a pontos Iharos műszaki nevet (" - " előtti rész),
+      // és csak a mögötte lévő jármű + évjárat részt cseréljük le a keresett autóra!
+      const techPart = dbPart.name.includes(" - ") ? dbPart.name.split(" - ")[0].trim() : dbPart.name;
+      const newYearStr = (displayYearFrom && displayYearTo)
+        ? ` (${displayYearFrom}-${displayYearTo})`
+        : displayYearFrom ? ` (${displayYearFrom}-)` : displayYearTo ? ` (-${displayYearTo})` : "";
+      finalDisplayName = `${techPart} - ${contextBrand.name} ${contextModel.name}${newYearStr}`;
+    } else {
+      const primaryBrand = brandObj?.name || "";
+      const primaryModel = modelObj?.name || "";
       
-      // Pattern to match common year formats in our names: (2000-2010) or (2000 - 2010), including optional ?
-      const yearRegex = /\(\??\d{4}\s*-\s*\??\d{4}\)|\(\??\d{4}-től\)|\(\??\d{4}-ig\)/g;
-      if (yearRegex.test(finalDisplayName)) {
-        finalDisplayName = finalDisplayName.replace(yearRegex, newYearStr);
+      if (primaryBrand && primaryModel) {
+        const primaryFull = `${primaryBrand} ${primaryModel}`;
+        if (finalDisplayName.toLowerCase().includes(primaryFull.toLowerCase())) {
+          const regex = new RegExp(primaryFull.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+          finalDisplayName = finalDisplayName.replace(regex, `${contextBrand.name} ${contextModel.name}`);
+        } else if (finalDisplayName.toLowerCase().includes(primaryBrand.toLowerCase())) {
+          const regex = new RegExp(primaryBrand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+          finalDisplayName = finalDisplayName.replace(regex, contextBrand.name);
+        }
+      }
+      
+      // Fallback: Prepend if no swap happened or brands/models missing in original name
+      if (finalDisplayName === dbPart.name && !finalDisplayName.toLowerCase().startsWith(contextBrand.name.toLowerCase())) {
+        finalDisplayName = `${contextBrand.name} ${contextModel.name} ${partItemName || dbPart.name}`;
+      }
+
+      // NEW: Replace the year range if it exists in the name
+      if (displayYearFrom || displayYearTo) {
+        const newYearStr = (displayYearFrom && displayYearTo) 
+          ? `(${displayYearFrom} - ${displayYearTo})` 
+          : displayYearFrom ? `(${displayYearFrom}-)` : `(-${displayYearTo})`;
+        
+        // Pattern to match common year formats in our names: (2000-2010) or (2000 - 2010), including optional ?
+        const yearRegex = /\(\??\d{4}\s*-\s*\??\d{4}\)|\(\??\d{4}-től\)|\(\??\d{4}-ig\)/g;
+        if (yearRegex.test(finalDisplayName)) {
+          finalDisplayName = finalDisplayName.replace(yearRegex, newYearStr);
+        }
       }
     }
   }
