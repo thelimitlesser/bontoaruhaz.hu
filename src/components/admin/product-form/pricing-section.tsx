@@ -1,8 +1,9 @@
 "use client";
 
-import { Save, Loader2, Package } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Save, Loader2, Package, Calculator } from "lucide-react";
 import clsx from "clsx";
-import { PXP_SPECIAL_RATES } from "@/lib/shipping/pxp-rates";
+import { PXP_SPECIAL_RATES, calculateGrossPxpShippingFee } from "@/lib/shipping/pxp-rates";
 import { CustomSelect } from "@/components/ui/custom-select";
 
 interface PricingSectionProps {
@@ -43,25 +44,44 @@ export function PricingSection({
     initialData,
     errors = [] 
 }: PricingSectionProps) {
+    const [isManualShipping, setIsManualShipping] = useState(!!initialData?.shippingPrice);
+
+    const parseNum = (val: string) => parseFloat((val || "").replace(",", ".")) || 0;
+    const wNum = parseNum(weight);
+    const lNum = parseNum(length);
+    const wiNum = parseNum(width);
+    const hNum = parseNum(height);
+
+    const hasCalcInput = wNum > 0 || (lNum > 0 && wiNum > 0 && hNum > 0) || !!PXP_SPECIAL_RATES[packageType];
+    const calcResult = hasCalcInput
+        ? calculateGrossPxpShippingFee(wNum, lNum, wiNum, hNum, packageType)
+        : null;
+
+    // Automatikusan kitölti a szállítási díjat a méretek/súly/csomagtípus alapján, amíg a felhasználó kézzel át nem írja
+    useEffect(() => {
+        if (!isManualShipping && calcResult) {
+            setShippingPrice(calcResult.grossFee.toString());
+        }
+    }, [wNum, lNum, wiNum, hNum, packageType, isManualShipping]);
+
+    const formatSpecialGross = (net: number) => Math.max(3800, Math.ceil((net * 1.15 * 1.27) / 100) * 100);
+
     const packageTypeOptions = [
         { value: 'doboz', label: 'Doboz', group: 'Alap típusok' },
         { value: 'level', label: 'Levél', group: 'Alap típusok' },
-        { value: 'csomagterajto', label: `Csomagtérajtó (${PXP_SPECIAL_RATES['csomagterajto']} Ft)`, group: 'Speciális alkatrészek' },
-        { value: 'lokharito', label: `Lökhárító (személyautó) (${PXP_SPECIAL_RATES['lokharito']} Ft)`, group: 'Speciális alkatrészek' },
-        { value: 'lokharito_teher', label: `Lökhárító (teherautó) (${PXP_SPECIAL_RATES['lokharito_teher']} Ft)`, group: 'Speciális alkatrészek' },
-        { value: 'motor', label: `Motor (${PXP_SPECIAL_RATES['motor']} Ft)`, group: 'Speciális alkatrészek' },
-        { value: 'motorhazteto', label: `Motorháztető (${PXP_SPECIAL_RATES['motorhazteto']} Ft)`, group: 'Speciális alkatrészek' },
-        { value: 'oldalajto', label: `Oldalajtó (${PXP_SPECIAL_RATES['oldalajto']} Ft)`, group: 'Speciális alkatrészek' },
-        { value: 'valto', label: `Váltó (${PXP_SPECIAL_RATES['valto']} Ft)`, group: 'Speciális alkatrészek' },
+        { value: 'csomagterajto', label: `Csomagtérajtó (${formatSpecialGross(PXP_SPECIAL_RATES['csomagterajto']).toLocaleString('hu-HU')} Ft)`, group: 'Speciális alkatrészek' },
+        { value: 'lokharito', label: `Lökhárító (személyautó) (${formatSpecialGross(PXP_SPECIAL_RATES['lokharito']).toLocaleString('hu-HU')} Ft)`, group: 'Speciális alkatrészek' },
+        { value: 'lokharito_teher', label: `Lökhárító (teherautó) (${formatSpecialGross(PXP_SPECIAL_RATES['lokharito_teher']).toLocaleString('hu-HU')} Ft)`, group: 'Speciális alkatrészek' },
+        { value: 'motor', label: `Motor (${formatSpecialGross(PXP_SPECIAL_RATES['motor']).toLocaleString('hu-HU')} Ft)`, group: 'Speciális alkatrészek' },
+        { value: 'motorhazteto', label: `Motorháztető (${formatSpecialGross(PXP_SPECIAL_RATES['motorhazteto']).toLocaleString('hu-HU')} Ft)`, group: 'Speciális alkatrészek' },
+        { value: 'oldalajto', label: `Oldalajtó (${formatSpecialGross(PXP_SPECIAL_RATES['oldalajto']).toLocaleString('hu-HU')} Ft)`, group: 'Speciális alkatrészek' },
+        { value: 'valto', label: `Váltó (${formatSpecialGross(PXP_SPECIAL_RATES['valto']).toLocaleString('hu-HU')} Ft)`, group: 'Speciális alkatrészek' },
     ];
 
     const handlePackageTypeChange = (newType: string) => {
         setPackageType(newType);
-        
-        // Auto-fill price if it's a special rate
-        if (PXP_SPECIAL_RATES[newType]) {
-            setShippingPrice(PXP_SPECIAL_RATES[newType].toString());
-        }
+        // Csomagtípus váltáskor frissítjük a javasolt díjat, de továbbra is bármikor átírható kézzel
+        setIsManualShipping(false);
     };
     return (
         <div className="bg-white border border-gray-200 shadow-sm rounded-xl p-6 space-y-6">
@@ -209,7 +229,22 @@ export function PricingSection({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
                 <div className="space-y-2">
-                    <label className={clsx("text-sm font-medium", errors.includes("shippingPrice") ? "text-red-600" : "text-gray-700")}>Házhozszállítási díj (Ft) *</label>
+                    <div className="flex items-center justify-between gap-2">
+                        <label className={clsx("text-sm font-medium", errors.includes("shippingPrice") ? "text-red-600" : "text-gray-700")}>Házhozszállítási díj (Ft) *</label>
+                        {calcResult && isManualShipping && shippingPrice !== calcResult.grossFee.toString() && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setIsManualShipping(false);
+                                    setShippingPrice(calcResult.grossFee.toString());
+                                }}
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-700 hover:underline"
+                            >
+                                <Calculator className="w-3 h-3" />
+                                Kalkulált ár átvétele ({calcResult.grossFee.toLocaleString('hu-HU')} Ft)
+                            </button>
+                        )}
+                    </div>
                     <div className="relative">
                         <input 
                             name="shippingPrice" 
@@ -219,9 +254,10 @@ export function PricingSection({
                             value={shippingPrice}
                             onChange={(e) => {
                                 const val = e.target.value.replace(/[^0-9]/g, '');
+                                setIsManualShipping(true);
                                 setShippingPrice(val);
                             }}
-                            placeholder="pl. 2500" 
+                            placeholder="pl. 3800" 
                             className={clsx(
                                 "w-full rounded-lg px-4 py-3 focus:outline-none transition-colors font-bold",
                                 errors.includes("shippingPrice") 
@@ -231,6 +267,17 @@ export function PricingSection({
                         />
                         <div className={clsx("absolute right-4 top-1/2 -translate-y-1/2 font-bold", errors.includes("shippingPrice") ? "text-red-400" : "text-orange-400")}>Ft</div>
                     </div>
+                    {calcResult && (
+                        <p className="text-[11px] text-gray-500 flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1">
+                            <span>
+                                PXP kalkuláció: <strong className="text-gray-800">{calcResult.grossFee.toLocaleString('hu-HU')} Ft</strong>
+                            </span>
+                            {calcResult.volumetricWeight > 0 && (
+                                <span>(térfogatsúly: {calcResult.volumetricWeight} kg)</span>
+                            )}
+                            <span className="text-gray-400">• Szabadon szerkeszthető</span>
+                        </p>
+                    )}
                 </div>
 
                 <div className="space-y-2">

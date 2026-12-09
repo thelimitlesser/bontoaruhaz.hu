@@ -33,6 +33,51 @@ export function calculateVolumetricWeight(l: number, w: number, h: number): numb
     return (l * w * h) / 6000;
 }
 
+export function calculateGrossPxpShippingFee(
+    weight: number,
+    l?: number,
+    w?: number,
+    h?: number,
+    packageType?: string
+): { grossFee: number; volumetricWeight: number; effectiveWeight: number; netBase: number } {
+    const safeWeight = Number(weight) || 0;
+    const safeL = Number(l) || 0;
+    const safeW = Number(w) || 0;
+    const safeH = Number(h) || 0;
+
+    const volumetricWeight = (safeL > 0 && safeW > 0 && safeH > 0)
+        ? calculateVolumetricWeight(safeL, safeW, safeH)
+        : 0;
+    const effectiveWeight = Math.max(safeWeight, volumetricWeight);
+
+    let netBase = 0;
+    if (packageType && PXP_SPECIAL_RATES[packageType]) {
+        netBase = PXP_SPECIAL_RATES[packageType];
+    } else {
+        const rate = PXP_WEIGHT_RATES.find(r => effectiveWeight <= r.max);
+        netBase = rate ? rate.price : 21248;
+
+        // Túlméretes felár (200+ cm)
+        const maxDim = Math.max(safeL, safeW, safeH);
+        if (maxDim >= 200) {
+            if (effectiveWeight <= 9.99) netBase += 1349;
+            else if (effectiveWeight <= 19.99) netBase += 2024;
+            else netBase += 2698;
+        }
+    }
+
+    // +15% üzemanyagpótdíj + 27% PXP ÁFA, 100 Ft-ra felfelé kerekítve, min. 3800 Ft
+    const grossRounded = Math.ceil((netBase * 1.15 * 1.27) / 100) * 100;
+    const grossFee = Math.max(3800, grossRounded);
+
+    return {
+        grossFee,
+        volumetricWeight: Math.round(volumetricWeight * 100) / 100,
+        effectiveWeight: Math.round(effectiveWeight * 100) / 100,
+        netBase
+    };
+}
+
 export function getShippingPrice(
     weight: number, 
     l?: number, 
