@@ -472,6 +472,106 @@ function cleanIharosName(raw) {
   return s.replace(/\s+/g, " ").trim();
 }
 
+// PannonXP hivatalos díjtáblázat (nettó alapárak a pxp-rates.ts alapján)
+const PXP_WEIGHT_RATES = [
+  { max: 2.99, price: 2018 },
+  { max: 4.99, price: 2232 },
+  { max: 9.99, price: 2975 },
+  { max: 14.99, price: 3187 },
+  { max: 19.99, price: 3506 },
+  { max: 29.99, price: 3826 },
+  { max: 39.99, price: 4250 },
+  { max: 49.99, price: 5845 },
+  { max: 59.99, price: 7437 },
+  { max: 69.99, price: 7969 },
+  { max: 79.99, price: 9031 },
+  { max: 89.99, price: 11155 },
+  { max: 99.99, price: 12750 },
+  { max: 149.99, price: 15936 },
+  { max: 499.99, price: 21248 }
+];
+
+const PXP_SPECIAL_RATES = {
+  csomagterajto: 7437,
+  lokharito: 6373,
+  lokharito_teher: 8498,
+  motor: 21247,
+  motorhazteto: 6373,
+  oldalajto: 6373,
+  ajto: 6373,
+  valto: 6905
+};
+
+/**
+ * Pontos PannonXP csomagtípus, Hossz x Szélesség x Magasság (cm) és egyedi bruttó szállítási díj kalkulátor
+ * Térfogatsúly: (Hossz * Szélesség * Magasság) / 6000
+ */
+function calculateIharosShipping(acs, anev, weightKg, cfg) {
+  const n = norm(anev);
+  let l = cfg.l;
+  let w = cfg.w;
+  let h = cfg.h;
+  let packageType = "doboz";
+
+  // 1. Pontos méret + egyedi PXP csomagtípus felismerés név alapján
+  if (acs === "LOK") {
+    const isSmallAccessory = n.includes("diszlec") || n.includes("racs") || n.includes("vonoszem") || n.includes("tarto") || n.includes("konzol") || n.includes("fedel") || n.includes("takaro") || n.includes("koptato") || n.includes("spoiler");
+    if (isSmallAccessory) {
+      l = 45; w = 20; h = 10;
+      packageType = "doboz";
+    } else {
+      l = 165; w = 55; h = 45;
+      packageType = "lokharito";
+    }
+  } else if (acs === "KAR") {
+    if ((n.includes("motorhazteto") || n.includes("gephazteto")) && !n.includes("zsaner") && !n.includes("zar") && !n.includes("szigetel") && !n.includes("bowd")) {
+      l = 150; w = 120; h = 15;
+      packageType = "motorhazteto";
+    } else if (n.includes("csomagter") && n.includes("ajto") && !n.includes("zar") && !n.includes("zsaner") && !n.includes("kilincs")) {
+      l = 135; w = 100; h = 25;
+      packageType = "csomagterajto";
+    } else if (n.includes("ajto") && !n.includes("diszlec") && !n.includes("zar") && !n.includes("kilincs") && !n.includes("zsaner")) {
+      l = 125; w = 105; h = 20;
+      packageType = "ajto";
+    } else if (n.includes("sarvedo")) {
+      l = 115; w = 70; h = 25;
+      packageType = "doboz";
+    } else if (n.includes("dobbetet")) {
+      l = 95; w = 55; h = 25;
+      packageType = "doboz";
+    } else if (n.includes("zarhid") || n.includes("homlokfal")) {
+      l = 130; w = 45; h = 20;
+      packageType = "doboz";
+    } else if (n.includes("motorvedo") || n.includes("haspancel")) {
+      l = 100; w = 75; h = 15;
+      packageType = "doboz";
+    }
+  } else if (acs === "KAJ") {
+    if (n.includes("kuszob")) {
+      l = 165; w = 20; h = 15;
+    } else {
+      l = 110; w = 45; h = 20;
+    }
+  }
+
+  // 2. Nettó PXP alapdíj számítása (egyedi csomagtípus vagy max(súly, térfogatsúly))
+  let netPxpPrice;
+  if (PXP_SPECIAL_RATES[packageType]) {
+    netPxpPrice = PXP_SPECIAL_RATES[packageType];
+  } else {
+    const volWeight = (l * w * h) / 6000;
+    const effectiveWeight = Math.max(weightKg || 1, volWeight);
+    const rate = PXP_WEIGHT_RATES.find(r => effectiveWeight <= r.max);
+    netPxpPrice = rate ? rate.price : 21248;
+  }
+
+  // 3. Bruttósítás (+27% ÁFA) és kerekítés 100 Ft-ra (minimum 3500 Ft a kis csomagoknál)
+  const grossRounded = Math.ceil((netPxpPrice * 1.27) / 100) * 100;
+  const shippingPrice = Math.max(3500, grossRounded);
+
+  return { l, w, h, packageType, shippingPrice };
+}
+
 function calcSellingPrice(kiskerNetto) {
   // Alanyi áfamentes formula: (Nettó beszerzés * 1.27 bruttó) * 1.25 (25% árrés)
   return Math.round(kiskerNetto * 1.27 * 1.25);
@@ -649,6 +749,7 @@ async function main() {
     if (partItemId) stats.matchedPartItem++;
     const sellingPrice = calcSellingPrice(stockInfo.kisker);
     const weight = parseFloat(r.SULY) > 0 ? Math.round(parseFloat(r.SULY) * 100) / 100 : 1.0;
+    const shippingSpec = calculateIharosShipping(r.ACS, r.ANEV, weight, cfg);
 
     const yearSuffix = tinfo.yearFrom && tinfo.yearTo
       ? ` (${tinfo.yearFrom}-${tinfo.yearTo})`
@@ -685,11 +786,11 @@ async function main() {
         condition: "NEW",
         stock: 10,
         weight,
-        length: cfg.l,
-        width: cfg.w,
-        height: cfg.h,
-        shippingPrice: cfg.shippingPrice,
-        packageType: "doboz",
+        length: shippingSpec.l,
+        width: shippingSpec.w,
+        height: shippingSpec.h,
+        shippingPrice: shippingSpec.shippingPrice,
+        packageType: shippingSpec.packageType,
         isUniversal,
         brandId,
         modelId,

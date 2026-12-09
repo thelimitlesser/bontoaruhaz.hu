@@ -19,7 +19,7 @@ export const PXP_WEIGHT_RATES = [
 export const PXP_SPECIAL_RATES: Record<string, number> = {
     'csomagterajto': 7437,
     'lokharito': 6373,
-    'lokharito_teher': 7969,
+    'lokharito_teher': 8498,
     'motor': 21247,
     'komplett-motor': 21247,
     'motorhazteto': 6373,
