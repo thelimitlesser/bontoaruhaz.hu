@@ -556,18 +556,28 @@ function calculateIharosShipping(acs, anev, weightKg, cfg) {
 
   // 2. Nettó PXP alapdíj számítása (egyedi csomagtípus vagy max(súly, térfogatsúly))
   let netPxpPrice;
+  const volWeight = (l * w * h) / 6000;
+  const effectiveWeight = Math.max(weightKg || 1, volWeight);
+
   if (PXP_SPECIAL_RATES[packageType]) {
     netPxpPrice = PXP_SPECIAL_RATES[packageType];
   } else {
-    const volWeight = (l * w * h) / 6000;
-    const effectiveWeight = Math.max(weightKg || 1, volWeight);
     const rate = PXP_WEIGHT_RATES.find(r => effectiveWeight <= r.max);
     netPxpPrice = rate ? rate.price : 21248;
+
+    // Túlméretes csomag felár (200-299 cm) a PXP pótdíj táblázat szerint
+    const maxDim = Math.max(l, w, h);
+    if (maxDim >= 200) {
+      if (effectiveWeight <= 9.99) netPxpPrice += 1349;
+      else if (effectiveWeight <= 19.99) netPxpPrice += 2024;
+      else netPxpPrice += 2698;
+    }
   }
 
-  // 3. Bruttósítás (+27% ÁFA) és kerekítés 100 Ft-ra (minimum 3500 Ft a kis csomagoknál)
-  const grossRounded = Math.ceil((netPxpPrice * 1.27) / 100) * 100;
-  const shippingPrice = Math.max(3500, grossRounded);
+  // 3. Üzemanyagpótdíj (+15%) + 27% ÁFA, kerekítés 100 Ft-ra (minimum 3800 Ft a kis csomagoknál SMS/UV fedezettel)
+  const FUEL_SURCHARGE_MULTIPLIER = 1.15;
+  const grossRounded = Math.ceil((netPxpPrice * FUEL_SURCHARGE_MULTIPLIER * 1.27) / 100) * 100;
+  const shippingPrice = Math.max(3800, grossRounded);
 
   return { l, w, h, packageType, shippingPrice };
 }
