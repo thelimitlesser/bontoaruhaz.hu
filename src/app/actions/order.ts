@@ -7,6 +7,8 @@ import { sendOrderReceivedEmail, sendOrderConfirmedEmail, sendOrderReadyForPicku
 import { createBillingoInvoice } from "@/lib/billingo";
 import { createPxpShipment } from "@/lib/shipping/pannon-xp";
 import { calculateShippingPriceForItems } from "@/lib/shipping/pxp-rates";
+import { IHAROS_PARTNER_ID } from "@/lib/b2b";
+import { isIharosSoapConfigured, placeIharosOrder } from "@/lib/b2b/iharos-soap";
 
 export async function createPendingOrder(data: {
     userId?: string;
@@ -193,7 +195,7 @@ export async function finalizeStripeOrder(paymentIntentId: string, sessionId?: s
                     }
                 }
 
-                if (orderSessionId) {
+                if (orderSessionId && item.partId) {
                     await prisma.reservation.deleteMany({
                         where: { partId: item.partId, sessionId: orderSessionId }
                     });
@@ -757,7 +759,10 @@ export async function changeOrderShippingMethod(orderId: string, newMethod: 'PIC
     }
 }
 
-export async function preApproveB2BOrderAction(orderId: string) {
+export async function preApproveB2BOrderAction(
+    orderId: string,
+    options?: { skipSupplierApi?: boolean }
+) {
     try {
         const order = await prisma.order.findUnique({
             where: { id: orderId },
@@ -769,8 +774,32 @@ export async function preApproveB2BOrderAction(orderId: string) {
             return { success: false, error: "Csak függőben lévő (PENDING) rendelésnél használható az előzetes jóváhagyás." };
         }
 
-        // TODO: Ha megérkezik az Iharos & Goller B2B rendelés-API hozzáférés,
-        // itt hívjuk meg az automatikus beszállítói rendelés leadását a B2B tételekre!
+        const iharosItems = order.items
+            .filter((item) => item.part?.partnerId === IHAROS_PARTNER_ID && item.part?.sku)
+            .map((item) => ({
+                itemNo: item.part!.sku!,
+                quantity: item.quantity,
+            }));
+
+        let supplierOrderIds: number[] = [];
+        let supplierDryRun = false;
+
+        if (iharosItems.length > 0 && isIharosSoapConfigured() && !options?.skipSupplierApi) {
+            const soapRes = await placeIharosOrder(iharosItems);
+            if (!soapRes.success) {
+                console.error("Iharos SOAP order failed for order", orderId, soapRes.error);
+                return {
+                    success: false,
+                    error: soapRes.error || "Nem sikerült leadni a rendelést az Iharos rendszerébe.",
+                    canFallbackManual: true,
+                };
+            }
+            supplierOrderIds = soapRes.orderIdentifiers;
+            supplierDryRun = soapRes.dryRun;
+            console.log(
+                `Iharos SOAP order placed for order ${orderId}: dryRun=${soapRes.dryRun}, confirmed=${soapRes.confirmed}, receiveDate=${soapRes.receiveDate}, ids=${supplierOrderIds.join(",")}`
+            );
+        }
 
         await prisma.order.update({
             where: { id: orderId },
@@ -793,7 +822,7 @@ export async function preApproveB2BOrderAction(orderId: string) {
 
         revalidatePath(`/admin/orders/${orderId}`);
         revalidatePath('/admin/orders');
-        return { success: true };
+        return { success: true, supplierOrderIds, dryRun: supplierDryRun };
     } catch (error: any) {
         console.error("Error in preApproveB2BOrderAction:", error);
         return { success: false, error: error.message || "Hiba történt az előzetes jóváhagyás során." };

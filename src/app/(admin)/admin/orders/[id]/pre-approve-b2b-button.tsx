@@ -15,6 +15,7 @@ export function PreApproveB2BButton({ orderId, status, b2bItems }: PreApproveB2B
     const [isPending, startTransition] = useTransition();
     const [showConfirm, setShowConfirm] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [canFallbackManual, setCanFallbackManual] = useState(false);
     const [copied, setCopied] = useState(false);
     const router = useRouter();
 
@@ -28,15 +29,18 @@ export function PreApproveB2BButton({ orderId, status, b2bItems }: PreApproveB2B
         setTimeout(() => setCopied(false), 2000);
     };
 
-    const handlePreApprove = () => {
+    const handlePreApprove = (skipSupplierApi = false) => {
         setError(null);
+        if (!skipSupplierApi) setCanFallbackManual(false);
         startTransition(async () => {
-            const res = await preApproveB2BOrderAction(orderId);
+            const res = await preApproveB2BOrderAction(orderId, { skipSupplierApi });
             if (res.success) {
                 setShowConfirm(false);
+                setCanFallbackManual(false);
                 router.refresh();
             } else {
                 setError(res.error || "Hiba történt az előzetes jóváhagyás során.");
+                setCanFallbackManual(Boolean((res as any).canFallbackManual));
             }
         });
     };
@@ -59,7 +63,7 @@ export function PreApproveB2BButton({ orderId, status, b2bItems }: PreApproveB2B
                             Előzetes B2B jóváhagyás megerősítése
                         </h3>
                         <p className="text-xs text-purple-800 dark:text-purple-300 leading-relaxed">
-                            A rendelés státusza <strong>„Beszállítótól megrendelve”</strong> állapotra vált, és a vevő értesítést kap, hogy az új alkatrész beérkezése folyamatban van (1–2 munkanap). <strong>PannonXP címke és számla még NEM készül</strong> — azokat majd akkor generálod a zöld Jóváhagyás gombbal, amikor megérkezett a csomag az Iharostól!
+                            A gomb megnyomására a rendszer <strong>automatikusan beküldi a rendelést az Iharos &amp; Goller SOAP API-n</strong>, majd a státusz <strong>„Beszállítótól megrendelve”</strong> állapotra vált és a vevő értesítést kap (1–2 munkanap beérkezés). <strong>PannonXP címke és számla még NEM készül</strong> — azokat majd a csomag beérkezése után generálod!
                         </p>
                     </div>
 
@@ -79,15 +83,15 @@ export function PreApproveB2BButton({ orderId, status, b2bItems }: PreApproveB2B
 
                     <div className="flex gap-3">
                         <button
-                            onClick={handlePreApprove}
+                            onClick={() => handlePreApprove(false)}
                             disabled={isPending}
                             className="flex-1 bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white font-bold py-3 px-4 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all"
                         >
                             {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <PackageCheck className="w-4 h-4" />}
-                            Megerősítés (Berendelve az Iharostól)
+                            Megerősítés (Automatikus Iharos berendelés)
                         </button>
                         <button
-                            onClick={() => { setShowConfirm(false); setError(null); }}
+                            onClick={() => { setShowConfirm(false); setError(null); setCanFallbackManual(false); }}
                             disabled={isPending}
                             className="px-4 py-3 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-white/10 text-gray-600 dark:text-gray-300 font-bold rounded-xl text-xs"
                         >
@@ -96,9 +100,21 @@ export function PreApproveB2BButton({ orderId, status, b2bItems }: PreApproveB2B
                     </div>
 
                     {error && (
-                        <div className="p-2.5 bg-red-50 border border-red-200 text-red-700 rounded-lg text-xs flex items-center gap-2">
-                            <AlertCircle className="w-4 h-4 shrink-0" />
-                            <span>{error}</span>
+                        <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-xs space-y-2">
+                            <div className="flex items-start gap-2">
+                                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                                <span>{error}</span>
+                            </div>
+                            {canFallbackManual && (
+                                <button
+                                    type="button"
+                                    onClick={() => handlePreApprove(true)}
+                                    disabled={isPending}
+                                    className="w-full mt-1 bg-white hover:bg-red-100 border border-red-300 text-red-800 font-bold py-2 px-3 rounded-lg text-[11px] transition-colors"
+                                >
+                                    Kézzel már berendeltem az Iharos webshopban → Státusz átállítása API nélkül
+                                </button>
+                            )}
                         </div>
                     )}
                 </div>

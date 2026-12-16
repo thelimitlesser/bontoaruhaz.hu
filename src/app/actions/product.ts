@@ -1040,13 +1040,15 @@ export const getProductMetadataAction = cache(async (idOrSku: string) => {
                     name: dbPart.name,
                     description: dbPart.description,
                     images: dbPart.images,
-                    sku: dbPart.sku
+                    sku: dbPart.sku,
+                    condition: dbPart.condition,
+                    partnerId: dbPart.partnerId
                 },
                 brandName: dbPart.VehicleBrand?.name || "",
                 modelName: dbPart.VehicleModel?.name || "",
             };
         },
-        ["prod-meta-v4", idOrSku],
+        ["prod-meta-v5", idOrSku],
         { revalidate: 86400, tags: ["products"] }
     )(idOrSku);
 });
