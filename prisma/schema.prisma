@@ -272,3 +272,18 @@ model PxpSyncLog {
   createdAt DateTime @default(now())
   itemCount Int      @default(0)
 }
+
+model AnalyticsEvent {
+  id        String   @id @default(uuid())
+  sessionId String
+  eventType String   // PAGE_VIEW | PRODUCT_VIEW | ADD_TO_CART | CHECKOUT_START
+  path      String
+  channel   String   @default("Közvetlen") // Google Ads | Racing Bazár XML | Organikus keresés | Közvetlen
+  partId    String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([eventType, createdAt])
+  @@index([sessionId, createdAt])
+  @@index([channel, createdAt])
+}

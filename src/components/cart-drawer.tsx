@@ -70,7 +70,7 @@ export function CartDrawer() {
                         animate={{ x: 0 }}
                         exit={{ x: "100%" }}
                         transition={{ type: "spring", damping: 26, stiffness: 220 }}
-                        className="fixed right-0 top-0 bottom-0 w-full sm:w-[450px] bg-[#fffaf6] border-l border-orange-200/80 z-[70] flex flex-col shadow-2xl overflow-hidden"
+                        className="fixed right-0 top-0 bottom-0 w-full sm:w-[450px] sm:rounded-l-[28px] bg-[#fffaf6] border-l border-orange-200/80 z-[70] flex flex-col shadow-2xl overflow-hidden"
                     >
                         {/* Orange Gradient Header */}
                         <div className="h-[72px] shrink-0 flex items-center justify-between px-6 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 text-white shadow-md">

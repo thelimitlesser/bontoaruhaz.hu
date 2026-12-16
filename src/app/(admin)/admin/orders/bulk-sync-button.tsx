@@ -30,26 +30,31 @@ export function BulkSyncButton() {
     };
 
     return (
-        <div className="flex items-center gap-2">
-            <button
-                onClick={handleBulkSync}
-                disabled={isSyncing}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95 border ${
-                    isSyncing 
-                        ? "bg-gray-100 dark:bg-white/5 text-gray-400 border-gray-200 dark:border-white/10 cursor-not-allowed" 
-                        : "bg-white dark:bg-zinc-900 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-white/10 hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
-                }`}
-                title="PannonXP státuszok frissítése az összes szállított rendelésnél"
-            >
-                {isSyncing ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                ) : lastResult ? (
-                    <Check className="w-4 h-4 text-emerald-500" />
-                ) : (
-                    <RefreshCw className="w-4 h-4" />
-                )}
-                {isSyncing ? "Szinkronizálás..." : lastResult ? `${lastResult.count} db frissítve` : "Futár állapota Frissítése"}
-            </button>
-        </div>
+        <button
+            type="button"
+            onClick={handleBulkSync}
+            disabled={isSyncing}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all active:scale-95 border whitespace-nowrap cursor-pointer ${
+                isSyncing
+                    ? "bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed"
+                    : "bg-white text-gray-700 border-gray-200 hover:border-[#FF5500] hover:text-[#FF5500] shadow-sm"
+            }`}
+            title="PannonXP státuszok frissítése az összes szállított rendelésnél"
+        >
+            {isSyncing ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+            ) : lastResult ? (
+                <Check className="w-4 h-4 text-emerald-500" />
+            ) : (
+                <RefreshCw className="w-4 h-4" />
+            )}
+            <span>
+                {isSyncing
+                    ? "Szinkronizálás..."
+                    : lastResult
+                        ? `${lastResult.count} db frissítve`
+                        : "Futár állapot frissítése"}
+            </span>
+        </button>
     );
 }

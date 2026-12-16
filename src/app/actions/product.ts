@@ -650,6 +650,18 @@ export async function updatePartStock(id: string, newStock: number) {
     revalidatePath('/admin/inventory');
 }
 
+export async function updatePartSku(id: string, sku: string) {
+    const cleaned = sku.trim();
+
+    await prisma.part.update({
+        where: { id },
+        data: { sku: cleaned || null }
+    });
+
+    revalidatePath('/admin/inventory');
+    return { success: true, sku: cleaned || null };
+}
+
 /**
  * Checks if parts with the given SKU already exist in the database.
  * Used for admin real-time warning during product upload.
