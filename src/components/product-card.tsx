@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ShoppingCart, MapPin, Globe, Calendar, CheckCircle2 } from "lucide-react";
+import { ShoppingCart, MapPin, Globe, Calendar } from "lucide-react";
 import Image from "next/image";
 import { clsx } from "clsx";
 import { Product } from "@/lib/mock-data";
@@ -211,12 +211,6 @@ export function ProductCard({
                             <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/30 text-[10px] text-blue-700 dark:text-blue-400 font-extrabold uppercase tracking-wider">
                                 <Calendar className="w-3 h-3 stroke-[2.5]" />
                                 <span>{yearRange}</span>
-                            </div>
-                        )}
-                        {product?.isCompatibilityMatch && (
-                            <div className="flex items-center gap-1 text-[10px] font-black text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/30 uppercase tracking-widest animate-in fade-in zoom-in duration-300">
-                                <CheckCircle2 className="w-3 h-3 stroke-[2.5]" />
-                                <span>Ellenőrzött illeszkedés</span>
                             </div>
                         )}
                     </div>
