@@ -92,66 +92,156 @@ export function Navbar() {
 
     return (
         <>
-            <nav className="fixed top-0 left-0 w-full z-50 border-b border-border bg-background/80 backdrop-blur-xl transition-all font-[family-name:var(--font-geist-sans)] overflow-x-hidden pt-[env(safe-area-inset-top)]">
-                <div className="w-full relative px-2 sm:px-6 h-16 sm:h-20 flex items-center justify-between max-w-7xl mx-auto">
-                    {/* Logo */}
-                    <Link href="/" className="-ml-1 sm:-ml-2 lg:-ml-4 flex items-center gap-1 sm:gap-3 text-sm min-[350px]:text-[17px] sm:text-[28px] font-black tracking-tighter text-foreground z-10 group">
-                        <div className="relative w-8 h-8 sm:w-16 sm:h-16 flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
+            <nav className="fixed top-0 left-0 w-full z-50 transition-all font-[family-name:var(--font-geist-sans)] pt-[env(safe-area-inset-top)] pointer-events-none">
+                {/* Mobile Solid Frosted Bar (< md) */}
+                <div className="md:hidden pointer-events-auto w-full h-16 bg-white/95 backdrop-blur-xl border-b border-gray-200/80 shadow-sm px-3 flex items-center justify-between">
+                    <Link href="/" className="flex items-center gap-1.5 text-[17px] font-black tracking-tighter text-foreground group">
+                        <div className="relative w-8 h-8 flex items-center justify-center">
                             <Image
-                                src="/logo_orange.png" alt="Logo" fill priority unoptimized quality={100} sizes="(max-width: 640px) 32px, 64px" className="object-contain" style={{ imageRendering: 'crisp-edges' }}
+                                src="/logo_orange.png" alt="Logo" fill priority unoptimized quality={100} sizes="32px" className="object-contain" style={{ imageRendering: 'crisp-edges' }}
                             />
                         </div>
-                        <span className="group-hover:text-orange-600 transition-colors duration-300 whitespace-nowrap">
+                        <span className="whitespace-nowrap">
                             <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400">BONTÓ</span>ÁRUHÁZ
                         </span>
                     </Link>
 
-                    {/* Desktop Menu */}
-                    <div className="hidden md:flex items-center gap-8 absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
-                        {links.map((link) => (
-                            <Link
-                                key={link.href}
-                                href={link.href}
-                                className={clsx("text-sm font-bold transition-colors hover:text-[var(--color-primary)]",
-                                    pathname === link.href ? "text-foreground" : "text-gray-700")}
-                            >
-                                {link.label}
-                            </Link>
-                        ))}
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex items-center gap-0 sm:gap-4">
+                    <div className="flex items-center gap-0.5">
                         <button
-                            data-testid="cart-icon"
-                            className="relative group p-2 sm:p-3 rounded-full hover:bg-foreground/5 transition-colors" onClick={() => setIsCartOpen(true)}
+                            data-testid="cart-icon-mobile"
+                            className="relative p-2 rounded-full hover:bg-foreground/5 transition-colors"
+                            onClick={() => setIsCartOpen(true)}
                             aria-label="Kosár"
                         >
-                            <ShoppingCart className="w-5 h-5 sm:w-6 sm:h-6 text-muted group-hover:text-foreground transition-colors" />
+                            <ShoppingCart className="w-5 h-5 text-muted" />
                             {isMounted && totalItems > 0 && (
-                                <span className="absolute top-0.5 right-0.5 w-4 h-4 sm:w-5 sm:h-5 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 rounded-full text-[9px] sm:text-[10px] font-bold flex items-center justify-center text-white shadow-[0_2px_8px_rgba(249,115,22,0.5)]">
+                                <span className="absolute top-0.5 right-0.5 w-4 h-4 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 rounded-full text-[9px] font-bold flex items-center justify-center text-white shadow-sm">
                                     {totalItems}
                                 </span>
                             )}
                         </button>
-
-                        <div className="relative">
-                            <button
-                                className="relative group p-2 sm:p-3 rounded-full hover:bg-foreground/5 transition-colors flex items-center justify-center" 
-                                onClick={() => setIsProfileOpen(!isProfileOpen)}
-                                aria-label="Profil"
-                            >
-                                <User className={clsx("w-5 h-5 sm:w-6 sm:h-6 transition-colors", user ? "text-[var(--color-primary)]" : "text-gray-500 group-hover:text-foreground")} />
-                            </button>
-                        </div>
-
                         <button
-                            className="md:hidden text-foreground hover:text-[var(--color-primary)] p-2 sm:p-3 -mr-1 rounded-full transition-colors" 
+                            className="p-2 rounded-full hover:bg-foreground/5 transition-colors"
+                            onClick={() => setIsProfileOpen(!isProfileOpen)}
+                            aria-label="Profil"
+                        >
+                            <User className={clsx("w-5 h-5", user ? "text-[var(--color-primary)]" : "text-gray-500")} />
+                        </button>
+                        <button
+                            className="text-foreground hover:text-[var(--color-primary)] p-2 rounded-full transition-colors"
                             onClick={() => setIsOpen(!isOpen)}
                             aria-label="Menü"
                         >
-                            {isOpen ? <X className="w-5 h-5 sm:w-6 sm:h-6" /> : <Menu className="w-5 h-5 sm:w-6 sm:h-6" />}
+                            {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                         </button>
+                    </div>
+                </div>
+
+                {/* Desktop Sculpted Curved Navbar (md+) */}
+                <div className="hidden md:block relative w-full h-[94px]">
+                    {/* Sculpted White Background Layer with Seamless Shadow */}
+                    <div
+                        aria-hidden="true"
+                        className="absolute inset-x-0 top-0 flex items-start w-full pointer-events-none"
+                        style={{ filter: "drop-shadow(0 8px 20px rgba(15, 23, 42, 0.07))" }}
+                    >
+                        {/* Left Wing */}
+                        <div className="flex-1 h-[74px] bg-white/[0.97]" />
+
+                        {/* Center Sculpted Ribbon with Arches & Orange Lip */}
+                        <svg
+                            viewBox="0 0 680 94"
+                            className="w-[540px] lg:w-[640px] xl:w-[680px] h-[94px] shrink-0 block -mx-px"
+                            preserveAspectRatio="none"
+                        >
+                            <defs>
+                                <linearGradient id="navOrangeLip" x1="248" y1="74" x2="432" y2="74" gradientUnits="userSpaceOnUse">
+                                    <stop offset="0%" stopColor="#FF6B00" stopOpacity="0" />
+                                    <stop offset="22%" stopColor="#FF6B00" stopOpacity="0.9" />
+                                    <stop offset="50%" stopColor="#FF5500" stopOpacity="1" />
+                                    <stop offset="78%" stopColor="#F59E0B" stopOpacity="0.9" />
+                                    <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+                                </linearGradient>
+                            </defs>
+                            {/* 3 Sculpted Islands with Generous Soft Rounded Bottom Corners */}
+                            <path
+                                d="M 0,0 L 58,0 C 32,0 44,74 0,74 Z M 84,0 L 596,0 C 566,0 572,74 522,74 L 392,74 C 380,74 378,85 366,85 L 314,85 C 302,85 300,74 288,74 L 158,74 C 108,74 114,0 84,0 Z M 622,0 L 680,0 L 680,74 C 636,74 648,0 622,0 Z"
+                                fill="rgba(255, 255, 255, 0.97)"
+                            />
+                            {/* Subtle Orange Curved Accent Lip at Bottom Center */}
+                            <path
+                                d="M 248,74 L 288,74 C 300,74 302,85 314,85 L 366,85 C 378,85 380,74 392,74 L 432,74"
+                                fill="none"
+                                stroke="url(#navOrangeLip)"
+                                strokeWidth="3.2"
+                                strokeLinecap="round"
+                            />
+                        </svg>
+
+                        {/* Right Wing */}
+                        <div className="flex-1 h-[74px] bg-white/[0.97]" />
+                    </div>
+
+                    {/* Interactive Foreground Content */}
+                    <div className="relative z-10 w-full h-[74px] px-6 flex items-center justify-between max-w-7xl mx-auto pointer-events-none">
+                        {/* Logo (Left Wing) */}
+                        <Link
+                            href="/"
+                            className="pointer-events-auto flex items-center gap-2.5 text-[24px] lg:text-[26px] font-black tracking-tighter text-foreground group"
+                        >
+                            <div className="relative w-11 h-11 lg:w-12 lg:h-12 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
+                                <Image
+                                    src="/logo_orange.png" alt="Logo" fill priority unoptimized quality={100} sizes="48px" className="object-contain" style={{ imageRendering: 'crisp-edges' }}
+                                />
+                            </div>
+                            <span className="group-hover:text-orange-600 transition-colors duration-300 whitespace-nowrap">
+                                <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400">BONTÓ</span>ÁRUHÁZ
+                            </span>
+                        </Link>
+
+                        {/* Center Sculpted Menu */}
+                        <div className="pointer-events-auto flex items-center gap-6 lg:gap-8 absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+                            {links.map((link) => {
+                                const isActive = pathname === link.href;
+                                return (
+                                    <Link
+                                        key={link.href}
+                                        href={link.href}
+                                        className={clsx(
+                                            "text-sm font-bold transition-colors hover:text-[#FF5500] whitespace-nowrap",
+                                            isActive ? "text-gray-950 font-extrabold" : "text-gray-600"
+                                        )}
+                                    >
+                                        {link.label}
+                                    </Link>
+                                );
+                            })}
+                        </div>
+
+                        {/* Actions (Right Wing) */}
+                        <div className="pointer-events-auto flex items-center gap-3">
+                            <button
+                                data-testid="cart-icon"
+                                className="relative group p-2.5 rounded-full hover:bg-orange-50 transition-colors cursor-pointer"
+                                onClick={() => setIsCartOpen(true)}
+                                aria-label="Kosár"
+                            >
+                                <ShoppingCart className="w-6 h-6 text-gray-600 group-hover:text-[#FF5500] transition-colors" />
+                                {isMounted && totalItems > 0 && (
+                                    <span className="absolute top-0.5 right-0.5 w-5 h-5 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 rounded-full text-[10px] font-bold flex items-center justify-center text-white shadow-[0_2px_8px_rgba(249,115,22,0.5)]">
+                                        {totalItems}
+                                    </span>
+                                )}
+                            </button>
+
+                            <button
+                                className="relative group p-2.5 rounded-full hover:bg-orange-50 transition-colors flex items-center justify-center cursor-pointer"
+                                onClick={() => setIsProfileOpen(!isProfileOpen)}
+                                aria-label="Profil"
+                            >
+                                <User className={clsx("w-6 h-6 transition-colors", user ? "text-[#FF5500]" : "text-gray-500 group-hover:text-[#FF5500]")} />
+                            </button>
+                        </div>
                     </div>
                 </div>
             </nav>
