@@ -29,9 +29,8 @@ export function HeroBackground() {
                     quality={90}
                 />
             </motion.div>
-            {/* Overlays */}
-            <div className="absolute inset-0 bg-background/60 backdrop-blur-[2px] z-10 transition-colors duration-300"></div>
-            <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent z-10 transition-colors duration-300"></div>
+            {/* Dark Anthracite-Black Overlay with soft blur */}
+            <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(15,18,22,0.50)_0%,rgba(15,18,22,0.68)_100%)] backdrop-blur-[3px] z-10 transition-colors duration-300"></div>
         </div>
     );
 }
