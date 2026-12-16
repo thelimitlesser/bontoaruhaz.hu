@@ -709,11 +709,16 @@ async function main() {
   );
 
   const crossRefsByIgkod = new Map();
+  const siblingImgByIgkod = new Map();
   for (const r of arukRows) {
     if (r.IGKOD && r.ATOR === "T" && r.AKOD) {
       if (!crossRefsByIgkod.has(r.IGKOD)) crossRefsByIgkod.set(r.IGKOD, []);
       const arr = crossRefsByIgkod.get(r.IGKOD);
       if (arr.length < 10 && !arr.includes(r.AKOD)) arr.push(r.AKOD);
+    }
+    const sibCode = (r.KEPKOD || r.EXTRAKEP || "").trim();
+    if (r.IGKOD && sibCode && r.ACS && !siblingImgByIgkod.has(r.IGKOD)) {
+      siblingImgByIgkod.set(r.IGKOD, { acs: r.ACS, code: sibCode });
     }
   }
 
@@ -777,9 +782,12 @@ async function main() {
     }
     const oems = Array.from(oeSet).slice(0, 20);
 
-    const imgCode = (r.KEPKOD || r.EXTRAKEP || "").trim();
-    const imageUrl = imgCode && r.ACS
-      ? `https://webshop.iharosauto.hu/Images/IH/ARUK/${encodeURIComponent(r.ACS)}/${encodeURIComponent(imgCode)}.JPG`
+    const ownImgCode = (r.KEPKOD || r.EXTRAKEP || "").trim();
+    const sibImg = !ownImgCode && r.IGKOD ? siblingImgByIgkod.get(r.IGKOD) : null;
+    const imgAcs = ownImgCode ? r.ACS : (sibImg?.acs || "");
+    const imgCode = ownImgCode || (sibImg?.code || "");
+    const imageUrl = imgCode && imgAcs
+      ? `https://webshop.iharosauto.hu/Images/IH/ARUK/${encodeURIComponent(imgAcs)}/${encodeURIComponent(imgCode)}.JPG`
       : "";
 
     const existing = existingByCode.get(fullCode);
