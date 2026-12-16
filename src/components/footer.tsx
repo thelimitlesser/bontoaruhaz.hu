@@ -14,21 +14,17 @@ export function Footer() {
 
     return (
         <footer
-            className="relative overflow-hidden bg-[#0b132b] text-gray-200 font-[family-name:var(--font-geist-sans)]"
+            className="relative shrink-0 w-full bg-[#0b132b] text-gray-200 font-[family-name:var(--font-geist-sans)]"
             style={{ backgroundImage: "linear-gradient(135deg, #0b132b 0%, #162850 50%, #070d1d 100%)" }}
         >
             {/* Top Orange-Amber Gradient Accent Line */}
             <div className="h-1 w-full bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400" />
 
-            {/* Subtle Ambient Deep Blue & Warm Glows */}
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-blue-500/10 blur-[120px]"
-            />
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -bottom-24 right-1/4 w-96 h-72 rounded-full bg-orange-500/10 blur-[120px]"
-            />
+            {/* Subtle Ambient Deep Blue & Warm Glows (clipped inside absolute wrapper so footer never collapses in Safari flex) */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+                <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-blue-500/10 blur-[120px]" />
+                <div className="absolute -bottom-24 right-1/4 w-96 h-72 rounded-full bg-orange-500/10 blur-[120px]" />
+            </div>
 
             <div className="relative z-10 max-w-7xl mx-auto px-6 pt-16 pb-8">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-12 border-b border-white/10 pb-12">
