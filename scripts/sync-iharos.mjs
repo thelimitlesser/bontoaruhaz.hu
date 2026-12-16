@@ -705,7 +705,7 @@ async function main() {
   console.log("5. ARUK.dbf beolvasása...");
   const arukRows = readDbf(
     path.join(DEFAULT_IHAROS_DIR, "ARUK.dbf"),
-    new Set(["ACS", "AKOD", "ANEV", "GKKOD", "ATOR", "MEGSZUNT", "IGKOD", "SULY"])
+    new Set(["ACS", "AKOD", "ANEV", "GKKOD", "ATOR", "MEGSZUNT", "IGKOD", "SULY", "KEPKOD", "EXTRAKEP"])
   );
 
   const crossRefsByIgkod = new Map();
@@ -777,6 +777,11 @@ async function main() {
     }
     const oems = Array.from(oeSet).slice(0, 20);
 
+    const imgCode = (r.KEPKOD || r.EXTRAKEP || "").trim();
+    const imageUrl = imgCode && r.ACS
+      ? `https://webshop.iharosauto.hu/Images/IH/ARUK/${encodeURIComponent(r.ACS)}/${encodeURIComponent(imgCode)}.JPG`
+      : "";
+
     const existing = existingByCode.get(fullCode);
     if (existing) {
       if (existing.stock !== 10 || existing.priceGross !== sellingPrice) {
@@ -812,7 +817,7 @@ async function main() {
         partnerId: IHAROS_PARTNER_ID,
         oemNumbers: oems.join(", "),
         tecdocKTypes: "[]",
-        images: ""
+        images: imageUrl
       });
     }
 

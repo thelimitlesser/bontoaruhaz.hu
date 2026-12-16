@@ -18,6 +18,10 @@ const nextConfig: any = {
         protocol: "https",
         hostname: "eamgtafjsbdfvsjiezdo.supabase.co",
       },
+      {
+        protocol: "https",
+        hostname: "webshop.iharosauto.hu",
+      },
     ],
   },
   async redirects() {

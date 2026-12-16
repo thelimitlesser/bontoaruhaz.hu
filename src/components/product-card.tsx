@@ -59,6 +59,7 @@ export function ProductCard({
         : [product.image].filter(Boolean);
 
     const mainImage = imageList[0] || '/logo_orange.png';
+    const [imgSrc, setImgSrc] = useState(mainImage);
     
     // Format year range
     const formatYear = () => {
@@ -126,7 +127,7 @@ export function ProductCard({
                     {/* Blurred Background Layer */}
                     <div className="absolute inset-0 overflow-hidden">
                         <Image
-                            src={mainImage}
+                            src={imgSrc}
                             alt=""
                             fill
                             className={clsx(
@@ -139,11 +140,16 @@ export function ProductCard({
 
                     {/* Foreground Sharp Image */}
                     <Image
-                        src={mainImage}
+                        src={imgSrc}
                         alt={product.name}
                         fill
                         onLoad={() => setIsLoaded(true)}
-                        onError={() => setIsLoaded(true)}
+                        onError={() => {
+                            if (imgSrc !== '/logo_orange.png') {
+                                setImgSrc('/logo_orange.png');
+                            }
+                            setIsLoaded(true);
+                        }}
                         className={clsx(
                             "object-contain z-10 transition-transform duration-700 ease-out group-hover:scale-105 drop-shadow-xl",
                             isLoaded ? "opacity-100" : "opacity-0"
