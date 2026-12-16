@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
 import { Product } from "@/lib/mock-data";
 import { reservePart, releaseReservation } from "@/app/actions/reservation";
+import { trackAnalyticsEvent } from "@/components/analytics-tracker";
 
 export interface CartItem extends Product {
     quantityInCart: number;
@@ -136,6 +137,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
             return [...prev, { ...product, quantityInCart: 1, reservedUntil: expiresAt }];
         });
         
+        trackAnalyticsEvent("ADD_TO_CART", typeof window !== "undefined" ? window.location.pathname : "/", product.id);
         setTimeout(() => {
             setIsCartOpen(true);
         }, 450);

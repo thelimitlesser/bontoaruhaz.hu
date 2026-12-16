@@ -35,28 +35,29 @@ export function OrderSearch() {
     }, [query, router, searchParams]);
 
     return (
-        <div className="relative w-full max-w-md">
-            <div className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-2 pointer-events-none">
-                <Search className={`w-4 h-4 ${query ? 'text-[var(--color-primary)]' : 'text-gray-400'}`} />
+        <div className="relative w-full xl:w-[270px]">
+            <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center pointer-events-none">
+                <Search className={`w-4 h-4 ${query ? "text-[#FF5500]" : "text-gray-400"}`} />
             </div>
             <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Név, e-mail vagy rendelésszám..." 
-                className="w-full bg-white dark:bg-zinc-900 border border-gray-200 dark:border-white/10 rounded-2xl pl-12 pr-10 py-3 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/20 focus:border-[var(--color-primary)] text-sm text-gray-900 dark:text-white placeholder-gray-500 font-medium transition-all shadow-sm"
+                placeholder="Név, e-mail vagy rendelési szám..."
+                className="w-full bg-white border border-gray-200 rounded-xl pl-10 pr-9 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#FF5500]/15 focus:border-[#FF5500] text-xs sm:text-sm text-gray-900 placeholder-gray-400 font-medium transition-all"
             />
             {query && (
-                <button 
+                <button
+                    type="button"
                     onClick={() => setQuery("")}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 hover:bg-gray-100 dark:hover:bg-white/10 rounded-lg text-gray-400 hover:text-gray-600 transition-all"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 hover:bg-gray-100 rounded-lg text-gray-400 hover:text-gray-600 transition-all cursor-pointer"
                 >
-                    <X className="w-4 h-4" />
+                    <X className="w-3.5 h-3.5" />
                 </button>
             )}
             {isPending && (
-                <div className="absolute right-12 top-1/2 -translate-y-1/2">
-                    <div className="w-3 h-3 border-2 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin" />
+                <div className="absolute right-9 top-1/2 -translate-y-1/2">
+                    <div className="w-3 h-3 border-2 border-[#FF5500] border-t-transparent rounded-full animate-spin" />
                 </div>
             )}
         </div>

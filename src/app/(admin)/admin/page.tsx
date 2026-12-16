@@ -1,256 +1,317 @@
 import { prisma } from "@/lib/prisma";
-import { Package, ShoppingCart, Users } from "lucide-react";
-import { MaintenanceTrigger } from "./maintenance-trigger";
-import { DashboardRevenue } from "@/components/admin/DashboardRevenue";
+import { AdminDashboardClient, DashboardData } from "@/components/admin/AdminDashboardClient";
 
-async function getStats() {
-    // 1. Basic Counts
-    let products = 0;
-    let users = 0;
-    try {
-        products = await prisma.part.count();
-        users = await prisma.user.count();
-    } catch (e) {
-        console.error("Error fetching basic counts:", e);
-    }
-
-    // 2. Multi-period Revenue
+async function getDashboardData(): Promise<DashboardData> {
     const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7);
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const startOfYear = new Date(now.getFullYear(), 0, 1);
+    const twoYearsAgo = new Date(now.getFullYear() - 2, now.getMonth(), now.getDate());
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
-    const periods = [
-        { key: 'today', start: startOfToday },
-        { key: 'week', start: startOfWeek },
-        { key: 'month', start: startOfMonth },
-        { key: 'year', start: startOfYear }
-    ];
+    const IHAROS_PARTNER_ID = "cc487120-a18a-472b-9fd0-f21a5631da2a";
 
-    const revenueStats: any = {};
+    // 1. Own inventory counts (actual pieces SUM(stock), active/total listings), retail value & weekly uploads
+    let totalParts = 0; // actual pieces in stock (SUM(stock))
+    let activeListings = 0; // listings with stock > 0
+    let totalListings = 0; // all own listings
+    let totalInventoryValue = 0;
+    let weeklyUploadedParts = 0;
+    let totalUsers = 0;
 
-    for (const p of periods) {
-        const orders = await prisma.order.findMany({
+    try {
+        const [weeklyCount, usersCount, invRows] = await Promise.all([
+            prisma.part.count({
+                where: {
+                    createdAt: { gte: sevenDaysAgo },
+                    partnerId: { not: IHAROS_PARTNER_ID },
+                },
+            }),
+            prisma.user.count(),
+            prisma.$queryRaw<
+                Array<{
+                    total_listings: number;
+                    active_listings: number;
+                    total_pieces: number;
+                    total_value: bigint | number | null;
+                }>
+            >`
+                SELECT
+                    COUNT(*)::int AS total_listings,
+                    COUNT(*) FILTER (WHERE "stock" > 0)::int AS active_listings,
+                    COALESCE(SUM(CASE WHEN "stock" > 0 THEN "stock" ELSE 0 END), 0)::int AS total_pieces,
+                    COALESCE(SUM(CASE WHEN "stock" > 0 THEN CAST("priceGross" AS BIGINT) * CAST("stock" AS BIGINT) ELSE 0 END), 0) AS total_value
+                FROM "Part"
+                WHERE "partnerId" <> ${IHAROS_PARTNER_ID}
+            `,
+        ]);
+        const inv = invRows?.[0];
+        totalListings = Number(inv?.total_listings || 0);
+        activeListings = Number(inv?.active_listings || 0);
+        totalParts = Number(inv?.total_pieces || 0);
+        totalInventoryValue = Number(inv?.total_value || 0);
+        weeklyUploadedParts = weeklyCount;
+        totalUsers = usersCount;
+    } catch (e) {
+        console.error("Dashboard: Error fetching inventory/user metrics:", e);
+    }
+
+    // 2. Paid orders for multi-period revenue, AOV, comparison & area chart
+    let paidOrders: DashboardData["paidOrders"] = [];
+    try {
+        const rows = await prisma.order.findMany({
             where: {
-                paymentStatus: 'PAID',
-                createdAt: { gte: p.start }
+                paymentStatus: "PAID",
+                createdAt: { gte: twoYearsAgo },
             },
-            select: { totalAmount: true }
+            select: {
+                id: true,
+                totalAmount: true,
+                createdAt: true,
+                paymentMethod: true,
+                user: {
+                    select: {
+                        fullName: true,
+                        email: true,
+                    },
+                },
+            },
+            orderBy: { createdAt: "desc" },
         });
-        revenueStats[p.key] = {
-            revenue: orders.reduce((acc: number, o: any) => acc + (o.totalAmount || 0), 0),
-            count: orders.length
-        };
+        paidOrders = rows.map((o) => ({
+            id: o.id,
+            totalAmount: o.totalAmount || 0,
+            createdAt: o.createdAt.toISOString(),
+            paymentMethod: o.paymentMethod,
+            user: o.user ? { fullName: o.user.fullName, email: o.user.email } : null,
+        }));
+    } catch (e) {
+        console.error("Dashboard: Error fetching paid orders:", e);
     }
 
-    // 3. Active Orders (All time, not completed or cancelled)
-    let activeOrdersCount = 0;
+    // 3. Operational counts: PXP shipments ready, pending approval, processing
+    let pxpPendingCount = 0;
+    let pendingApprovalCount = 0;
+    let processingCount = 0;
     try {
-        activeOrdersCount = await prisma.order.count({
-            where: {
-                status: {
-                    notIn: ['DELIVERED', 'CANCELLED', 'RETURNED', 'REFUNDED']
+        [pxpPendingCount, pendingApprovalCount, processingCount] = await Promise.all([
+            prisma.order.count({
+                where: {
+                    status: "PROCESSING",
+                    trackingNumber: { not: null },
+                },
+            }),
+            prisma.order.count({
+                where: {
+                    status: "PENDING",
+                },
+            }),
+            prisma.order.count({
+                where: {
+                    status: "PROCESSING",
+                },
+            }),
+        ]);
+    } catch (e) {
+        console.error("Dashboard: Error fetching operational counts:", e);
+    }
+
+    // 4. Abandoned carts / reservations + unpaid card checkout attempts
+    let abandonedItems: DashboardData["abandonedItems"] = [];
+    try {
+        const [reservations, unpaidCheckouts] = await Promise.all([
+            prisma.reservation.findMany({
+                include: {
+                    part: {
+                        select: {
+                            id: true,
+                            name: true,
+                            sku: true,
+                            priceGross: true,
+                            images: true,
+                        },
+                    },
+                },
+                orderBy: { createdAt: "desc" },
+                take: 25,
+            }),
+            prisma.order.findMany({
+                where: {
+                    paymentMethod: "CARD",
+                    paymentStatus: "PENDING",
+                    createdAt: { gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) },
+                },
+                include: {
+                    items: {
+                        include: {
+                            part: {
+                                select: {
+                                    id: true,
+                                    name: true,
+                                    sku: true,
+                                    priceGross: true,
+                                    images: true,
+                                },
+                            },
+                        },
+                    },
+                },
+                orderBy: { createdAt: "desc" },
+                take: 15,
+            }),
+        ]);
+
+        const fromReservations = reservations.map((r) => ({
+            id: `res-${r.id}`,
+            partName: r.part?.name || "Ismeretlen alkatrész",
+            sku: r.part?.sku || "-",
+            price: (r.part?.priceGross || 0) * r.quantity,
+            quantity: r.quantity,
+            stage: "Kosárban hagyta" as const,
+            createdAt: r.createdAt.toISOString(),
+            image: r.part?.images?.split(",")[0]?.trim() || "",
+        }));
+
+        const fromUnpaid = unpaidCheckouts.flatMap((o) =>
+            o.items.map((it) => ({
+                id: `ord-${o.id}-${it.id}`,
+                partName: it.productName || it.part?.name || "Ismeretlen alkatrész",
+                sku: it.part?.sku || "-",
+                price: it.priceAtTime * it.quantity,
+                quantity: it.quantity,
+                stage: "Pénztárnál elhagyta" as const,
+                createdAt: o.createdAt.toISOString(),
+                image: it.part?.images?.split(",")[0]?.trim() || "",
+            }))
+        );
+
+        abandonedItems = [...fromUnpaid, ...fromReservations]
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+            .slice(0, 25);
+    } catch (e) {
+        console.error("Dashboard: Error fetching abandoned carts:", e);
+    }
+
+    // 5. Top searches with live zero-result check
+    let trendingSearches: DashboardData["trendingSearches"] = [];
+    try {
+        const rawSearches = await prisma.searchLog.findMany({
+            orderBy: { count: "desc" },
+            take: 8,
+        });
+
+        trendingSearches = await Promise.all(
+            rawSearches.map(async (s) => {
+                let matchCount = 0;
+                try {
+                    matchCount = await prisma.part.count({
+                        where: {
+                            stock: { gt: 0 },
+                            OR: [
+                                { name: { contains: s.query, mode: "insensitive" } },
+                                { sku: { contains: s.query, mode: "insensitive" } },
+                                { productCode: { contains: s.query, mode: "insensitive" } },
+                            ],
+                        },
+                    });
+                } catch {
+                    matchCount = 1;
                 }
+                return {
+                    id: s.id,
+                    query: s.query,
+                    count: s.count,
+                    matchCount,
+                };
+            })
+        );
+    } catch (e) {
+        console.error("Dashboard: Error fetching trending searches:", e);
+    }
+
+    // 6. Top selling parts
+    let topSellers: DashboardData["topSellers"] = [];
+    try {
+        const orderItems = await prisma.orderItem.findMany({
+            include: { part: { select: { name: true, sku: true } } },
+            take: 250,
+            orderBy: { id: "desc" },
+        });
+
+        const salesByPart: Record<string, { name: string; sku: string; quantity: number; total: number }> = {};
+        orderItems.forEach((item) => {
+            const key = item.partId || item.productName || item.id;
+            if (!salesByPart[key]) {
+                salesByPart[key] = {
+                    name: item.productName || item.part?.name || "Ismeretlen alkatrész",
+                    sku: item.part?.sku || "",
+                    quantity: 0,
+                    total: 0,
+                };
             }
+            salesByPart[key].quantity += item.quantity;
+            salesByPart[key].total += item.priceAtTime * item.quantity;
         });
+
+        topSellers = Object.values(salesByPart)
+            .sort((a, b) => b.total - a.total)
+            .slice(0, 5);
     } catch (e) {
-        console.error("Error fetching active orders:", e);
+        console.error("Dashboard: Error fetching top sellers:", e);
     }
 
-    // 4. Trending Searches
-    let trendingSearches: any[] = [];
+    // 7. 100% Real Analytics Events (Page views, product views, add-to-cart, checkout, channels & live online)
+    let analyticsEvents: DashboardData["analyticsEvents"] = [];
+    let liveOnlineCount = 0;
     try {
-        trendingSearches = await prisma.searchLog.findMany({
-            orderBy: { count: 'desc' },
-            take: 5
-        });
+        const fiveMinutesAgo = new Date(now.getTime() - 5 * 60 * 1000);
+        const [events, liveSessions] = await Promise.all([
+            prisma.analyticsEvent.findMany({
+                where: { createdAt: { gte: twoYearsAgo } },
+                select: {
+                    sessionId: true,
+                    eventType: true,
+                    channel: true,
+                    createdAt: true,
+                },
+                orderBy: { createdAt: "desc" },
+                take: 50000,
+            }),
+            prisma.analyticsEvent.findMany({
+                where: { createdAt: { gte: fiveMinutesAgo } },
+                distinct: ["sessionId"],
+                select: { sessionId: true },
+            }),
+        ]);
+
+        liveOnlineCount = liveSessions.length;
+        analyticsEvents = events.map((ev) => ({
+            sessionId: ev.sessionId,
+            eventType: ev.eventType,
+            channel: ev.channel,
+            createdAt: ev.createdAt.toISOString(),
+        }));
     } catch (e) {
-        console.error("Error fetching trending searches:", e);
+        console.error("Dashboard: Error fetching analytics events:", e);
     }
-
-    // 5. Top Selling Parts (All time)
-    let orderItems: any[] = [];
-    try {
-        orderItems = await prisma.orderItem.findMany({
-            include: { part: true },
-            take: 100
-        });
-    } catch (e) {
-        console.error("Error fetching top sellers:", e);
-    }
-
-    const salesByPart: Record<string, { name: string; quantity: number; total: number }> = {};
-    orderItems.forEach(item => {
-        if (!salesByPart[item.partId]) {
-            salesByPart[item.partId] = {
-                name: item.part?.name || "Ismeretlen alkatrész",
-                quantity: 0,
-                total: 0
-            };
-        }
-        salesByPart[item.partId].quantity += item.quantity;
-        salesByPart[item.partId].total += item.priceAtTime * item.quantity;
-    });
-
-    const topSellers = Object.values(salesByPart)
-        .sort((a, b) => b.quantity - a.quantity)
-        .slice(0, 5);
 
     return {
-        products,
-        users,
-        revenueStats,
-        activeOrdersCount,
+        paidOrders,
+        totalParts,
+        activeListings,
+        totalListings,
+        totalInventoryValue,
+        weeklyUploadedParts,
+        totalUsers,
+        pxpPendingCount,
+        pendingApprovalCount,
+        processingCount,
+        abandonedItems,
         trendingSearches,
-        topSellers
+        topSellers,
+        analyticsEvents,
+        liveOnlineCount,
     };
 }
 
-export default async function AdminDashboard() {
-    const stats = await getStats();
-
-    return (
-        <div className="space-y-10 text-gray-900 pb-20">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-4xl font-black tracking-tighter text-gray-900">Vezérlőpult</h1>
-                    <p className="text-gray-500 font-medium">Üzleti intelligencia és folyamatkezelés</p>
-                </div>
-                <MaintenanceTrigger />
-            </div>
-
-            {/* Interactive Revenue Section */}
-            <DashboardRevenue initialStats={stats.revenueStats} />
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <StatCard
-                    title="Aktív Feladatok" 
-                    value={stats.activeOrdersCount.toString()}
-                    icon={<ShoppingCart className="w-6 h-6" />}
-                    color="blue"
-                    subtitle="Kiszállításra váró csomagok" />
-                <StatCard
-                    title="Raktárkészlet" 
-                    value={`${stats.products.toLocaleString('hu-HU')} db`}
-                    icon={<Package className="w-6 h-6" />}
-                    color="orange"
-                    subtitle="Összes feltöltött alkatrész"
-                />
-                <StatCard
-                    title="Ügyfelek" 
-                    value={stats.users.toLocaleString('hu-HU')}
-                    icon={<Users className="w-6 h-6" />}
-                    color="purple"
-                    subtitle="Regisztrált felhasználók"
-                />
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                {/* Demand Sensing Module */}
-                <div className="bg-white border border-gray-100 rounded-3xl p-8 shadow-sm hover:shadow-xl transition-shadow duration-500">
-                    <div className="flex items-center justify-between mb-8">
-                        <div>
-                            <h2 className="text-xl font-black tracking-tight">Piaci Igények</h2>
-                            <p className="text-xs text-gray-400 font-bold uppercase tracking-widest mt-1">Leggyakoribb keresések</p>
-                        </div>
-                        <span className="text-[10px] font-black text-[var(--color-primary)] bg-[var(--color-primary)]/10 px-3 py-1 rounded-full uppercase tracking-tighter">Live Demand</span>
-                    </div>
-
-                    {stats.trendingSearches.length === 0 ? (
-                        <div className="text-gray-400 text-sm py-12 text-center font-medium italic">Nincs elegendő adat a trendekhez.</div>
-                    ) : (
-                        <div className="space-y-6">
-                            {stats.trendingSearches.map((search, i) => (
-                                <div key={search.id} className="flex items-center justify-between group">
-                                    <div className="flex items-center gap-4">
-                                        <div className="text-2xl font-black text-gray-100 group-hover:text-[var(--color-primary)]/10 transition-colors w-8 italic">0{i + 1}</div>
-                                        <div className="font-bold text-gray-700 group-hover:text-[var(--color-primary)] transition-colors lowercase tracking-tight">
-                                            {search.query}
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <div className="text-sm font-black text-gray-900">
-                                            {search.count}
-                                        </div>
-                                        <div className="text-[10px] font-bold text-gray-400 uppercase">Keresés</div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-
-                {/* Top Sellers Module */}
-                <div className="bg-white border border-gray-100 rounded-3xl p-8 shadow-sm hover:shadow-xl transition-shadow duration-500">
-                    <div className="flex items-center justify-between mb-8">
-                        <div>
-                            <h2 className="text-xl font-black tracking-tight">Sikertermékek</h2>
-                            <p className="text-xs text-gray-400 font-bold uppercase tracking-widest mt-1">Legjobban fogyó alkatrészek</p>
-                        </div>
-                    </div>
-
-                    {stats.topSellers.length === 0 ? (
-                        <div className="text-gray-400 text-sm py-12 text-center font-medium italic">Nincs még eladás.</div>
-                    ) : (
-                        <div className="space-y-6">
-                            {stats.topSellers.map((item, i) => (
-                                <div key={i} className="flex items-center justify-between group">
-                                    <div className="flex items-center gap-4">
-                                        <div className={`w-10 h-10 rounded-2xl flex items-center justify-center font-black text-sm transition-transform group-hover:rotate-6 ${i === 0 ? 'bg-amber-100 text-amber-600' : 'bg-gray-50 text-gray-400'}`}>
-                                            {i + 1}
-                                        </div>
-                                        <div>
-                                            <div className="font-bold text-gray-800 group-hover:text-[var(--color-primary)] transition-colors line-clamp-1">{item.name}</div>
-                                            <div className="text-[10px] text-gray-400 font-black uppercase tracking-widest leading-none mt-1">{item.quantity} db eladva</div>
-                                        </div>
-                                    </div>
-                                    <div className="font-black text-gray-900 tabular-nums">
-                                        {item.total.toLocaleString('hu-HU')} Ft
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            </div>
-        </div>
-    );
-}
-
-function StatCard({ title, value, icon, subtitle, color = "blue" }: { title: string, value: string, icon: React.ReactNode, subtitle?: string, color?: 'green' | 'blue' | 'orange' | 'purple' }) {
-    const colorClasses = {
-        green: "bg-green-50 text-green-600 border-green-100",
-        blue: "bg-blue-50 text-blue-600 border-blue-100",
-        orange: "bg-orange-50 text-orange-600 border-orange-100",
-        purple: "bg-purple-50 text-purple-600 border-purple-100",
-    };
-
-    return (
-        <div className="bg-white border border-gray-200 shadow-sm rounded-2xl p-6 relative overflow-hidden group hover:shadow-md transition-all duration-300">
-            {/* Background Decorative Sparkline */}
-            <div className="absolute bottom-0 right-0 w-32 h-16 opacity-10 group-hover:opacity-20 transition-opacity">
-                <svg viewBox="0 0 100 40" className="w-full h-full">
-                    <path
-                        d="M0 35 Q 20 10, 40 25 T 80 5 T 100 30"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        className={color === 'green' ? 'text-green-500' : color === 'blue' ? 'text-blue-500' : color === 'orange' ? 'text-orange-500' : 'text-purple-500'}
-                    />
-                </svg>
-            </div>
-
-            <div className="flex items-start justify-between relative z-10">
-                <div>
-                    <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">{title}</p>
-                    <p className="text-2xl font-black mt-2 text-gray-900 tracking-tight">{value}</p>
-                    {subtitle && <p className="text-[10px] text-gray-400 mt-1 font-medium italic">{subtitle}</p>}
-                </div>
-                <div className={`p-3 rounded-xl border ${colorClasses[color]} shadow-sm group-hover:scale-110 transition-transform`}>
-                    {icon}
-                </div>
-            </div>
-        </div>
-    )
+export default async function AdminDashboardPage() {
+    const data = await getDashboardData();
+    return <AdminDashboardClient data={data} />;
 }

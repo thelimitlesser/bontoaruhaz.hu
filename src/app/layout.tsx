@@ -13,6 +13,7 @@ import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { CookieConsent } from "@/components/cookie-consent";
 import { GoogleAnalytics } from "@/components/google-analytics";
+import { AnalyticsTracker } from "@/components/analytics-tracker";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -138,6 +139,9 @@ export default function RootLayout({
           </Suspense>
           <Suspense fallback={null}>
             <CartDrawer />
+          </Suspense>
+          <Suspense fallback={null}>
+            <AnalyticsTracker />
           </Suspense>
           <main className="flex-1">
             {children}
