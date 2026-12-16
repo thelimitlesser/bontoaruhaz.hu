@@ -101,8 +101,8 @@ export function Navbar() {
                                 src="/logo_orange.png" alt="Logo" fill priority unoptimized quality={100} sizes="(max-width: 640px) 32px, 64px" className="object-contain" style={{ imageRendering: 'crisp-edges' }}
                             />
                         </div>
-                        <span className="group-hover:text-[var(--color-primary)] transition-colors duration-300 whitespace-nowrap">
-                            <span className="text-[var(--color-primary)]">BONTÓ</span>ÁRUHÁZ
+                        <span className="group-hover:text-orange-600 transition-colors duration-300 whitespace-nowrap">
+                            <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400">BONTÓ</span>ÁRUHÁZ
                         </span>
                     </Link>
 
@@ -129,7 +129,7 @@ export function Navbar() {
                         >
                             <ShoppingCart className="w-5 h-5 sm:w-6 sm:h-6 text-muted group-hover:text-foreground transition-colors" />
                             {isMounted && totalItems > 0 && (
-                                <span className="absolute top-0.5 right-0.5 w-4 h-4 sm:w-5 sm:h-5 bg-[var(--color-primary)] rounded-full text-[9px] sm:text-[10px] font-bold flex items-center justify-center text-white shadow-sm">
+                                <span className="absolute top-0.5 right-0.5 w-4 h-4 sm:w-5 sm:h-5 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 rounded-full text-[9px] sm:text-[10px] font-bold flex items-center justify-center text-white shadow-[0_2px_8px_rgba(249,115,22,0.5)]">
                                     {totalItems}
                                 </span>
                             )}
@@ -175,11 +175,11 @@ export function Navbar() {
                             exit={{ x: "100%" }}
                             transition={{ type: "spring", damping: 25, stiffness: 200 }}
                             className="fixed right-0 top-0 bottom-0 h-screen h-[100dvh] w-full sm:w-[400px] bg-background/90 backdrop-blur-2xl border-l border-border z-[70] flex flex-col shadow-2xl overflow-hidden" >
-                            <div className="h-20 flex items-center justify-between px-6 border-b border-border bg-background/20 backdrop-blur-md">
-                                <span className="font-bold text-lg uppercase tracking-widest text-foreground">Profil</span>
+                            <div className="h-[72px] shrink-0 flex items-center justify-between px-6 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 text-white shadow-md">
+                                <span className="font-black text-lg uppercase tracking-wider text-white">Profil</span>
                                 <button
                                     onClick={() => setIsProfileOpen(false)}
-                                    className="p-2 rounded-full hover:bg-foreground/5 transition-colors"
+                                    className="p-2 rounded-full text-white hover:bg-white/20 transition-colors cursor-pointer"
                                     aria-label="Profil bezárása"
                                 >
                                     <X className="w-6 h-6" />
@@ -194,7 +194,7 @@ export function Navbar() {
                                             <p className="text-sm text-gray-600 mt-1">Lépj be a fiókodba a vásárláshoz.</p>
                                         </div>
                                         <Link
-                                            href="/login" className="w-full bg-[var(--color-primary)] hover:bg-orange-600 text-white font-bold py-3 sm:py-4 rounded-xl transition-colors flex items-center justify-center" onClick={() => setIsProfileOpen(false)}
+                                            href="/login" className="w-full bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 hover:brightness-105 text-white font-bold py-3 sm:py-4 rounded-xl transition-all shadow-[0_8px_20px_-4px_rgba(249,115,22,0.45)] flex items-center justify-center" onClick={() => setIsProfileOpen(false)}
                                         >
                                             Bejelentkezés / Regisztráció
                                         </Link>

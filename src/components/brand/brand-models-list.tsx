@@ -24,19 +24,22 @@ export function BrandModelsList({ brand, models }: BrandModelsListProps) {
 
   return (
     <>
-      {/* Search Bar */}
-      <div className="flex flex-col md:flex-row gap-0 mb-10 shadow-md rounded-[2rem] overflow-hidden border-2 border-gray-300">
-        <div className="relative flex-grow bg-white">
+      {/* Search Bar - Slimmer, Narrower & Left-Aligned */}
+      <div className="flex flex-row gap-0 mb-8 w-full max-w-lg shadow-[0_6px_20px_-6px_rgba(249,115,22,0.18)] rounded-full overflow-hidden border border-orange-300/80 focus-within:border-orange-500 bg-white/95 backdrop-blur-sm transition-all">
+        <div className="relative flex-grow bg-transparent">
           <input
             type="text"
             placeholder="Modell, széria vagy kód keresése..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-transparent py-4 md:py-5 px-4 md:px-8 text-gray-900 focus:outline-none placeholder:text-gray-600 text-sm md:text-lg font-bold"
+            className="w-full bg-transparent py-2.5 md:py-3 px-4 md:px-5 text-gray-900 focus:outline-none placeholder:text-gray-500 text-xs sm:text-sm font-bold"
           />
         </div>
-        <button className="bg-gradient-to-r from-[var(--color-primary)] to-[#f97316] hover:opacity-95 text-white px-8 sm:px-12 py-4 sm:py-5 font-black flex items-center justify-center gap-3 transition-all min-w-full md:min-w-[240px] uppercase tracking-wider text-xs sm:text-sm">
-          <Search className="w-4 h-4 sm:w-5 sm:h-5 stroke-[4px]" />
+        <button
+          type="button"
+          className="bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 hover:brightness-105 text-white px-5 sm:px-6 py-2.5 md:py-3 font-black flex items-center justify-center gap-2 transition-all shrink-0 uppercase tracking-wider text-xs cursor-pointer"
+        >
+          <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[3.5px]" />
           KERESÉS
         </button>
       </div>
@@ -91,10 +94,10 @@ export function BrandModelsList({ brand, models }: BrandModelsListProps) {
                 item.type === "series" ? (
                   <div
                     key={item.title}
-                    className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden transition-all hover:shadow-md hover:border-gray-300 group"
+                    className="bg-white/95 backdrop-blur-sm rounded-xl border border-orange-200/80 shadow-[0_4px_14px_-4px_rgba(249,115,22,0.10)] overflow-hidden transition-all hover:shadow-[0_10px_24px_-6px_rgba(249,115,22,0.22)] hover:border-orange-400/70 group"
                   >
-                    <div className="px-5 py-2.5 border-b border-gray-200 bg-gray-50/50 group-hover:bg-gray-100/50 transition-colors">
-                      <h3 className="text-sm font-black text-[var(--color-primary)] uppercase tracking-tight">
+                    <div className="px-5 py-2.5 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400">
+                      <h3 className="text-sm font-black text-white uppercase tracking-tight">
                         {item.title}
                       </h3>
                     </div>

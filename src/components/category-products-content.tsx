@@ -193,10 +193,10 @@ export function CategoryProductsContent({
     };
 
     return (
-        <div className="pt-32 pb-20 px-4 md:px-8 max-w-[1400px] mx-auto w-full min-w-0">
+        <div className="pt-32 pb-20 px-4 md:px-8 max-w-7xl mx-auto w-full min-w-0">
 
             {/* Breadcrumb */}
-            <nav className="flex items-center gap-2 text-sm text-gray-600 mb-6 font-bold uppercase tracking-wide overflow-x-auto whitespace-nowrap pb-2 scrollbar-hide w-full min-w-0">
+            <nav className="flex items-center gap-2 text-sm text-gray-600 mb-4 font-bold uppercase tracking-wide overflow-x-auto whitespace-nowrap scrollbar-hide w-full min-w-0">
                 <Link href="/" className="hover:text-black transition-colors shrink-0">KEZDŐLAP</Link>
                 <span className="shrink-0 text-gray-400">/</span>
                 <Link href={`/brand/${brand.slug}`} className="hover:text-black transition-colors uppercase shrink-0 font-bold text-gray-600">{brand.name}</Link>
@@ -227,17 +227,20 @@ export function CategoryProductsContent({
             </nav>
 
             {/* Main Header */}
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 w-full min-w-0">
+            <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 mb-10 w-full min-w-0">
                 <header className="w-full min-w-0">
-                    <h1 className="text-xl sm:text-3xl md:text-4xl font-bold text-gray-900 uppercase tracking-tight [overflow-wrap:anywhere] [word-break:break-word]">
-                        {brand.name} {model.name} {currentPartItem ? currentPartItem.name : (currentSubcategory ? currentSubcategory.name : category.name)}
+                    <h1 className="text-2xl sm:text-4xl font-black text-gray-900 uppercase tracking-tighter leading-none [overflow-wrap:anywhere] [word-break:break-word]">
+                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400">
+                            {brand.name} {model.name}
+                        </span>{" "}
+                        {currentPartItem ? currentPartItem.name : (currentSubcategory ? currentSubcategory.name : category.name)}
                     </h1>
                 </header>
 
                 {/* Year and Sort Filters */}
-                <div className="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
+                <div className="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto shrink-0 md:-mt-[23px]">
                     {/* Year Filter */}
-                    <div className="flex flex-col gap-2 w-full sm:w-[180px]">
+                    <div className="flex flex-col gap-1.5 w-full sm:w-[180px]">
                         <label htmlFor="year-filter" className="text-[10px] font-bold text-gray-500 uppercase tracking-widest pl-1">
                             Évjárat
                         </label>
@@ -259,7 +262,7 @@ export function CategoryProductsContent({
                     </div>
 
                     {/* Sort Dropdown */}
-                    <div className="flex flex-col gap-2 w-full sm:w-[250px]">
+                    <div className="flex flex-col gap-1.5 w-full sm:w-[250px]">
                         <label htmlFor="sort-dropdown" className="text-[10px] font-bold text-gray-500 uppercase tracking-widest pl-1">
                             Rendezés
                         </label>
@@ -288,7 +291,7 @@ export function CategoryProductsContent({
                     <div className="flex flex-wrap gap-2 pb-2">
                         <Link
                             href={buildBasePath(null, null)}
-                            className={`px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all duration-200 shrink-0 active:scale-95 ${!currentSubcategory ? 'bg-[var(--color-primary)] text-white shadow-md shadow-[var(--color-primary)]/20' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900 border border-gray-200'}`}
+                            className={`px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all duration-200 shrink-0 active:scale-95 ${!currentSubcategory ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 text-white shadow-[0_6px_16px_-4px_rgba(249,115,22,0.45)]' : 'bg-white/90 text-gray-600 hover:bg-orange-50 hover:text-gray-900 border border-gray-200'}`}
                         >
                             Összes
                         </Link>
@@ -296,7 +299,7 @@ export function CategoryProductsContent({
                             <Link
                                 key={subcat.id}
                                 href={buildBasePath(subcat.slug, null)}
-                                className={`px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all duration-200 shrink-0 active:scale-95 ${currentSubcategory?.id === subcat.id ? 'bg-[var(--color-primary)] text-white shadow-md shadow-[var(--color-primary)]/20' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 hover:text-gray-900 border border-gray-200'}`}
+                                className={`px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all duration-200 shrink-0 active:scale-95 ${currentSubcategory?.id === subcat.id ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 text-white shadow-[0_6px_16px_-4px_rgba(249,115,22,0.45)]' : 'bg-white/90 text-gray-600 hover:bg-orange-50 hover:text-gray-900 border border-gray-200'}`}
                             >
                                 {subcat.name}
                             </Link>
@@ -304,45 +307,39 @@ export function CategoryProductsContent({
                     </div>
                 </div>
 
-                {/* Level 3: Specific Parts (Detailed Filters) */}
-                <div className="min-h-[100px]">
-                    {currentSubcategory ? (
-                        <div className="p-4 bg-gray-50 border border-gray-200 rounded-2xl animate-in fade-in slide-in-from-top-4 duration-300">
-                            <h3 className="text-xs font-bold text-[var(--color-primary)] uppercase tracking-widest mb-3">
-                                {currentSubcategory.name} - Részletes szűrés
-                            </h3>
-                            {activePartItems.length > 0 ? (
-                                <div className="flex flex-wrap gap-2 pb-2">
+                {/* Level 3: Specific Parts (Detailed Filters) - Only shown when a subcategory is selected */}
+                {currentSubcategory && (
+                    <div className="p-4 bg-white/80 backdrop-blur-sm border border-orange-200/80 rounded-2xl animate-in fade-in slide-in-from-top-4 duration-300">
+                        <h3 className="text-xs font-bold text-[var(--color-primary)] uppercase tracking-widest mb-3">
+                            {currentSubcategory.name} - Részletes szűrés
+                        </h3>
+                        {activePartItems.length > 0 ? (
+                            <div className="flex flex-wrap gap-2 pb-2">
+                                <Link
+                                    href={buildBasePath(currentSubcategory.slug, null)}
+                                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 shrink-0 active:scale-95 ${!currentPartItem ? 'bg-gray-900 text-white shadow-md' : 'bg-white text-gray-500 hover:bg-gray-100 hover:text-gray-900 border border-gray-200'}`}
+                                >
+                                    Bármelyik
+                                </Link>
+                                {activePartItems.sort((a, b) => a.name.localeCompare(b.name, 'hu')).map((item) => (
                                     <Link
-                                        href={buildBasePath(currentSubcategory.slug, null)}
-                                        className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 shrink-0 active:scale-95 ${!currentPartItem ? 'bg-gray-900 text-white shadow-md' : 'bg-white text-gray-500 hover:bg-gray-100 hover:text-gray-900 border border-gray-200'}`}
+                                        key={item.id}
+                                        href={buildBasePath(currentSubcategory.slug, item.slug)}
+                                        className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 shrink-0 active:scale-95 ${currentPartItem?.id === item.id ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 text-white shadow-[0_6px_16px_-4px_rgba(249,115,22,0.45)]' : 'bg-white text-gray-500 hover:bg-orange-50 hover:text-gray-900 border border-gray-200'}`}
                                     >
-                                        Bármelyik
+                                        {item.name}
                                     </Link>
-                                    {activePartItems.sort((a, b) => a.name.localeCompare(b.name, 'hu')).map((item) => (
-                                        <Link
-                                            key={item.id}
-                                            href={buildBasePath(currentSubcategory.slug, item.slug)}
-                                            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 shrink-0 active:scale-95 ${currentPartItem?.id === item.id ? 'bg-[var(--color-primary)] text-white shadow-md shadow-[var(--color-primary)]/20' : 'bg-white text-gray-500 hover:bg-gray-100 hover:text-gray-900 border border-gray-200'}`}
-                                        >
-                                            {item.name}
-                                        </Link>
-                                    ))}
-                                </div>
-                            ) : isLoading ? (
-                                <div className="flex flex-wrap gap-2">
-                                    {[1, 2, 3].map(i => <div key={i} className="h-9 w-24 bg-gray-200 rounded-xl animate-pulse" />)}
-                                </div>
-                            ) : (
-                                <p className="text-sm text-gray-500 italic">Ehhez a csoporthoz nincsenek további részletes alkatrészek definiálva.</p>
-                            )}
-                        </div>
-                    ) : (
-                        <div className="h-[100px] border border-dashed border-gray-100 rounded-2xl flex items-center justify-center">
-                             <p className="text-xs text-gray-400 uppercase tracking-widest font-medium">Válassz alkatrész csoportot a részletesebb szűréshez</p>
-                        </div>
-                    )}
-                </div>
+                                ))}
+                            </div>
+                        ) : isLoading ? (
+                            <div className="flex flex-wrap gap-2">
+                                {[1, 2, 3].map(i => <div key={i} className="h-9 w-24 bg-gray-200 rounded-xl animate-pulse" />)}
+                            </div>
+                        ) : (
+                            <p className="text-sm text-gray-500 italic">Ehhez a csoporthoz nincsenek további részletes alkatrészek definiálva.</p>
+                        )}
+                    </div>
+                )}
             </div>
 
             <div className="w-full block">
@@ -354,7 +351,7 @@ export function CategoryProductsContent({
                             {currentPartItem ? currentPartItem.name : (currentSubcategory ? currentSubcategory.name : category.name)} termékek
                         </h2>
                         <p className="text-gray-500 text-sm whitespace-nowrap">
-                            Találatok: <span className="text-[var(--color-primary)] font-bold">{isLoading ? '...' : realProducts.length} db</span>
+                            Találatok: <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 font-black">{isLoading ? '...' : realProducts.length} db</span>
                         </p>
                     </header>
 
@@ -393,7 +390,7 @@ export function CategoryProductsContent({
                             <p className="text-gray-500 max-w-md mx-auto">
                                 Jelenleg nincs feltöltve ilyen alkatrész ehhez a modellhez. Nézz vissza később, vagy keress más kategóriában!
                             </p>
-                            <Link href={`/brand/${brand.slug}/${model.slug}`} className="inline-block mt-6 px-6 py-3 bg-[var(--color-primary)] text-white font-bold rounded-xl hover:bg-orange-600 transition-colors">
+                            <Link href={`/brand/${brand.slug}/${model.slug}`} className="inline-block mt-6 px-6 py-3 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 text-white font-bold rounded-xl hover:brightness-105 transition-all shadow-[0_6px_16px_-4px_rgba(249,115,22,0.45)]">
                                 Vissza a kategóriákhoz
                             </Link>
                         </div>
@@ -421,7 +418,7 @@ export function CategoryProductsContent({
                                             )}
                                             <button
                                                 onClick={() => handlePageChange(p)}
-                                                className={`min-w-[40px] h-10 rounded-xl font-bold text-sm transition-all active:scale-95 ${urlPage === p ? 'bg-[var(--color-primary)] text-white shadow-md shadow-[var(--color-primary)]/20' : 'bg-white border border-gray-200 text-gray-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]'}`}
+                                                className={`min-w-[40px] h-10 rounded-xl font-bold text-sm transition-all active:scale-95 ${urlPage === p ? 'bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 text-white shadow-[0_6px_16px_-4px_rgba(249,115,22,0.45)]' : 'bg-white border border-gray-200 text-gray-600 hover:border-orange-400 hover:text-orange-600'}`}
                                             >
                                                 {p}
                                             </button>

@@ -146,7 +146,7 @@ export default async function CategoryProductsPage({
     });
 
     return (
-        <div className="min-h-screen bg-[var(--color-background)] font-[family-name:var(--font-geist-sans)]">
+        <div className="min-h-screen font-[family-name:var(--font-geist-sans)]">
             <div className="min-h-[800px] flex flex-col">
                 <CategoryProductsContent 
                     params={{

@@ -23,15 +23,15 @@ export default async function Home() {
           <div className="relative z-10 w-full max-w-4xl flex flex-col items-center gap-3 sm:gap-8 text-center px-1 sm:px-0">
 
             <div id="kereso" className="scroll-mt-32 relative flex flex-col items-center gap-1 text-center pt-2 pb-1 sm:py-6 px-2 sm:px-4 w-full">
-              {/* Subtle black spread for contrast */}
-              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.3)_0%,rgba(0,0,0,0)_60%)] blur-sm -z-10 rounded-full w-[100%] h-[100%] left-0 top-0 pointer-events-none"></div>
+              {/* Soft dark radial shadow behind headline for readability */}
+              <div className="absolute -inset-x-8 -inset-y-4 bg-[radial-gradient(ellipse_at_center,rgba(10,12,16,0.60)_0%,rgba(10,12,16,0.25)_45%,rgba(10,12,16,0)_72%)] blur-xl -z-10 rounded-full pointer-events-none"></div>
 
               <h1 className="text-[clamp(1.25rem,6.5vw,2.5rem)] sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight leading-tight uppercase italic drop-shadow-lg w-full break-words max-w-[100vw]">
                 Minőségi Gyári Bontott <br />
                 Autóalkatrészek
               </h1>
               <div className="mt-1 sm:mt-2 w-full flex justify-center">
-                <span className="text-[clamp(1rem,5vw,2.5rem)] sm:text-3xl lg:text-4xl font-black italic text-transparent bg-clip-text bg-gradient-to-r from-[var(--color-primary)] to-orange-500 uppercase tracking-tighter drop-shadow-[0_2px_4px_rgba(0,0,0,0.4)] px-2 text-center sm:whitespace-nowrap leading-tight">
+                <span className="text-[clamp(1rem,5vw,2.5rem)] sm:text-3xl lg:text-4xl font-black italic text-transparent bg-clip-text bg-gradient-to-r from-orange-500 via-orange-400 to-amber-300 uppercase tracking-tighter drop-shadow-none [text-shadow:none] px-2 text-center sm:whitespace-nowrap leading-tight">
                   Garanciával és kiszállítással
                 </span>
               </div>

@@ -107,7 +107,7 @@ function renderBrandPage(brand: any, models: any[]) {
     };
 
     return (
-        <div className="min-h-screen bg-[var(--color-background)] font-[family-name:var(--font-geist-sans)]">
+        <div className="min-h-screen font-[family-name:var(--font-geist-sans)]">
             <script
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -123,7 +123,10 @@ function renderBrandPage(brand: any, models: any[]) {
 
                 <div className="mb-6">
                     <h1 className="text-2xl sm:text-4xl font-black text-gray-900 uppercase tracking-tighter leading-none">
-                        {brand.name} MODELLVÁLASZTÉK
+                        <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400">
+                            {brand.name}
+                        </span>{" "}
+                        MODELLVÁLASZTÉK
                     </h1>
                 </div>
 

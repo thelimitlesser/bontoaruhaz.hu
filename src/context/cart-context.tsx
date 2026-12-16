@@ -136,7 +136,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
             return [...prev, { ...product, quantityInCart: 1, reservedUntil: expiresAt }];
         });
         
-        setIsCartOpen(true);
+        setTimeout(() => {
+            setIsCartOpen(true);
+        }, 450);
         return true;
     }, [sessionId, items]);
 

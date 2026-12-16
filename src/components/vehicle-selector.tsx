@@ -215,22 +215,32 @@ export function VehicleSelector({ initialBrands, initialModelsMap, initialPartOp
 
             {/* Tab Switcher */}
             <div className="flex items-center justify-between p-1.5 bg-gray-200/80 rounded-t-[2.5rem] border-b border-gray-300">
-                <div className="flex w-full p-1 gap-1">
+                <div className="relative grid grid-cols-2 w-full p-1">
+                    {/* Sliding Orange-Yellow Gradient Pill */}
+                    <div
+                        aria-hidden="true"
+                        className={clsx(
+                            "absolute top-1 bottom-1 left-1 w-[calc(50%-0.25rem)] rounded-[1.75rem] bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 shadow-[0_6px_20px_-4px_rgba(249,115,22,0.55)] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none",
+                            activeTab === "code" ? "translate-x-full" : "translate-x-0"
+                        )}
+                    />
                     <button
+                        type="button"
                         onClick={() => setActiveTab("manual")}
                         className={clsx(
-                            "flex-1 flex items-center justify-center gap-2 py-3 px-4 text-[11px] sm:text-xs font-bold uppercase tracking-widest transition-all duration-300 rounded-[1.75rem] whitespace-nowrap focus:outline-none focus-visible:ring-0 active:scale-95",
-                            activeTab === "manual" ? "bg-white text-[var(--color-primary)] shadow-md border border-gray-200 font-extrabold" : "text-gray-700 hover:text-gray-950 font-bold"
+                            "relative z-10 flex items-center justify-center gap-2 py-3 px-4 text-[11px] sm:text-xs uppercase tracking-widest transition-colors duration-300 rounded-[1.75rem] whitespace-nowrap focus:outline-none focus-visible:ring-0 cursor-pointer",
+                            activeTab === "manual" ? "text-white font-extrabold" : "text-gray-700 hover:text-gray-950 font-bold"
                         )}
                     >
                         <Car className="w-4 h-4" />
                         Márka / Modell
                     </button>
                     <button
+                        type="button"
                         onClick={() => setActiveTab("code")}
                         className={clsx(
-                            "flex-1 flex items-center justify-center gap-2 py-3 px-4 text-[11px] sm:text-xs font-bold uppercase tracking-widest transition-all duration-300 rounded-[1.75rem] whitespace-nowrap focus:outline-none focus-visible:ring-0 active:scale-95",
-                            activeTab === "code" ? "bg-white text-[var(--color-primary)] shadow-md border border-gray-200 font-extrabold" : "text-gray-700 hover:text-gray-950 font-bold"
+                            "relative z-10 flex items-center justify-center gap-2 py-3 px-4 text-[11px] sm:text-xs uppercase tracking-widest transition-colors duration-300 rounded-[1.75rem] whitespace-nowrap focus:outline-none focus-visible:ring-0 cursor-pointer",
+                            activeTab === "code" ? "text-white font-extrabold" : "text-gray-700 hover:text-gray-950 font-bold"
                         )}
                     >
                         <Hash className="w-4 h-4" />

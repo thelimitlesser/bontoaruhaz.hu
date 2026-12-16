@@ -404,8 +404,8 @@ export default async function ProductPage({
   };
 
   return (
-    <div className="min-h-screen pb-24 px-4 md:px-8 relative bg-background w-full flex flex-col" style={{ paddingTop: '100px' }}>
-      <main className="flex-1 min-h-[800px]">
+    <div className="min-h-screen relative w-full flex flex-col font-[family-name:var(--font-geist-sans)]">
+      <main className="flex-1 min-h-[800px] pt-32 pb-24 px-4 md:px-8 max-w-7xl mx-auto w-full">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -414,10 +414,10 @@ export default async function ProductPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <div className="max-w-7xl mx-auto space-y-6 w-full">
+      <div className="w-full">
 
         {/* Breadcrumb Navigation */}
-        <nav className="flex items-center gap-2 text-sm font-bold text-gray-600 uppercase tracking-wide overflow-x-auto whitespace-nowrap pb-2 scrollbar-hide">
+        <nav className="flex items-center gap-2 text-sm font-bold text-gray-600 uppercase tracking-wide overflow-x-auto whitespace-nowrap mb-4 scrollbar-hide">
           <Link href="/" className="hover:text-black transition-colors shrink-0">
             KEZDŐLAP
           </Link>
@@ -469,11 +469,10 @@ export default async function ProductPage({
         </nav>
 
         {/* Title Area - Moved out of the Left Column for alignment */}
-        <div className="space-y-4 pt-2">
-          <h1 className="text-2xl sm:text-3xl md:text-5xl font-black text-foreground leading-[1.1] tracking-tight break-words">
+        <div className="mb-8">
+          <h1 className="text-2xl sm:text-4xl font-black text-gray-900 leading-tight tracking-tighter break-words">
             {product.name}
           </h1>
-
         </div>
 
         {/* Two Column Layout: Main Content (Left) & Sticky Buy Box (Right) */}
@@ -690,7 +689,7 @@ export default async function ProductPage({
           <div className="w-full lg:w-[40%] xl:w-[35%] sticky top-28 self-start z-20 space-y-6">
 
               {/* Main Buy Box */}
-              <div className="bg-background border-2 border-border rounded-3xl p-6 md:p-8 shadow-2xl relative overflow-hidden group">
+              <div className="bg-white/95 backdrop-blur-sm border border-orange-200/80 rounded-3xl p-6 md:p-8 shadow-[0_20px_48px_-14px_rgba(249,115,22,0.16)] relative overflow-hidden group">
                 {/* Background glow on hover */}
                 <div className="absolute inset-0 bg-gradient-to-br from-[var(--color-primary)]/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
 
@@ -812,7 +811,7 @@ export default async function ProductPage({
                 <div className="flex justify-center w-full">
                   <a
                     href="tel:+36706121277"
-                    className="flex items-center justify-center gap-2.5 px-10 py-4 bg-[var(--color-primary)] text-white font-bold text-lg rounded-2xl hover:scale-105 transition-all shadow-xl shadow-[var(--color-primary)]/20"
+                    className="flex items-center justify-center gap-2.5 px-10 py-4 bg-gradient-to-r from-orange-600 via-orange-500 to-amber-400 hover:brightness-105 text-white font-bold text-lg rounded-2xl hover:scale-105 transition-all shadow-[0_10px_28px_-6px_rgba(249,115,22,0.5)]"
                   >
                     <Phone className="w-5 h-5" />
                     +36 70 612 1277
