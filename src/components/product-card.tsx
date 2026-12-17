@@ -110,9 +110,14 @@ export function ProductCard({
         <Link href={productUrl} className="block h-full group active:scale-[0.98] transition-transform">
             <div className="glass-card p-0 pb-4 relative overflow-hidden flex flex-col h-full transition-transform duration-300 group-hover:-translate-y-1 bg-background/40 backdrop-blur-md border-2 border-gray-300 hover:border-[var(--color-primary)] hover:shadow-lg hover:shadow-[0_0_20px_rgba(219,81,60,0.15)] rounded-3xl">
                 {/* Badge Container */}
-                <div className="absolute top-4 left-4 z-10 flex flex-col gap-2">
+                <div className="absolute top-3 left-3 z-30 flex flex-wrap items-center gap-1.5">
+                    {((product?.condition || "").toString().toUpperCase() === "NEW" || (product?.condition || "").toString().toUpperCase() === "ÚJ") && (
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[linear-gradient(135deg,#FF6B00,#FF4500)] text-white shadow-[0_2px_8px_rgba(255,85,0,0.35)]">
+                            Új
+                        </span>
+                    )}
                     {product?.isUniversal && (
-                        <span className="px-3 py-1 rounded-full text-[10px] font-bold border bg-orange-500/20 border-orange-500 text-orange-600 backdrop-blur-md uppercase tracking-widest flex items-center">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-white/90 border-orange-400/60 text-orange-600 backdrop-blur-md uppercase tracking-wider flex items-center shadow-xs">
                             <Globe className="w-2.5 h-2.5 mr-1" /> Univerzális
                         </span>
                     )}
