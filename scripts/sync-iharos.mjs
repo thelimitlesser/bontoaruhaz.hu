@@ -820,7 +820,7 @@ async function main() {
         height: shippingSpec.h,
         shippingPrice: shippingSpec.shippingPrice,
         packageType: shippingSpec.packageType,
-        isUniversal,
+        isUniversal: false, // Iharos tételek sosem jelenjenek meg minden autónál univerzálisként!
         brandId,
         modelId,
         categoryId,
