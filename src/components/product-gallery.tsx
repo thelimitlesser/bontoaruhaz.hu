@@ -13,10 +13,12 @@ interface ProductGalleryProps {
 
 export function ProductGallery({ images, productName }: ProductGalleryProps) {
     const [selectedImage, setSelectedImage] = useState(images[0]);
+    const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [isZoomed, setIsZoomed] = useState(false);
     const [isLoaded, setIsLoaded] = useState(true);
     const currentIndex = images.indexOf(selectedImage);
+    const activeImageSrc = failedImages[selectedImage] ? "/logo_orange.png" : selectedImage;
 
     // Reset load state on image change
     useEffect(() => {
@@ -67,8 +69,8 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                 {/* Blurred Background Layer */}
                 <div className="absolute inset-0 overflow-hidden">
                     <Image
-                        key={`${selectedImage}-bg`}
-                        src={selectedImage}
+                        key={`${activeImageSrc}-bg`}
+                        src={activeImageSrc}
                         alt=""
                         fill
                         sizes="(max-width: 768px) 100vw, 50vw"
@@ -79,12 +81,17 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
 
                 {/* Foreground Sharp Image */}
                 <Image
-                    key={selectedImage}
-                    src={selectedImage}
+                    key={activeImageSrc}
+                    src={activeImageSrc}
                     alt={productName}
                     fill
                     priority={true}
                     sizes="(max-width: 768px) 100vw, 50vw"
+                    onError={() => {
+                        if (selectedImage && !failedImages[selectedImage]) {
+                            setFailedImages((prev) => ({ ...prev, [selectedImage]: true }));
+                        }
+                    }}
                     className="object-contain z-10 transition-all duration-300 hover:scale-105 drop-shadow-2xl opacity-100"
                 />
 
