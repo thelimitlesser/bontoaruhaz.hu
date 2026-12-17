@@ -104,6 +104,9 @@ model Part {
   @@index([engineCode])
   @@index([partnerId])
   @@index([partnerId, stock])
+  @@index([brandId, modelId, stock])
+  @@index([brandId, modelId, categoryId, stock])
+  @@index([isUniversal, stock])
   @@index([createdAt])
   @@index([priceGross])
 }
@@ -182,6 +185,7 @@ model PartCompatibility {
   @@index([partId])
   @@index([brandId])
   @@index([modelId])
+  @@index([brandId, modelId, partId])
 }
 
 model PartCategory {

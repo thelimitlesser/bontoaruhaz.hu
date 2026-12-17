@@ -10,19 +10,19 @@ export async function getBrandsAction() {
                 // To avoid slow Postgres Seq Scans from OR + relation SOME queries,
                 // we break it down into direct index scans and combine in JS.
                 
-                // 1. Get brand IDs from actual parts in stock that have a matched model
-                const directBrands = await prisma.part.findMany({
-                    where: { stock: { gt: 0 }, brandId: { not: null }, modelId: { not: null } },
-                    distinct: ['brandId'],
-                    select: { brandId: true }
-                });
-                
-                // 2. Get brand IDs from compatibilities of parts in stock
-                const compatBrands = await prisma.partCompatibility.findMany({
-                    where: { part: { stock: { gt: 0 } } },
-                    distinct: ['brandId'],
-                    select: { brandId: true }
-                });
+                // 1 & 2. Parallel index scans for active brand IDs
+                const [directBrands, compatBrands] = await Promise.all([
+                    prisma.part.findMany({
+                        where: { stock: { gt: 0 }, brandId: { not: null }, modelId: { not: null } },
+                        distinct: ['brandId'],
+                        select: { brandId: true }
+                    }),
+                    prisma.partCompatibility.findMany({
+                        where: { part: { stock: { gt: 0 } } },
+                        distinct: ['brandId'],
+                        select: { brandId: true }
+                    })
+                ]);
 
                 const activeBrandIds = new Set([
                     ...directBrands.map(p => p.brandId),
@@ -57,19 +57,19 @@ export async function getModelsByBrandAction(brandId: string) {
     return unstable_cache(
         async () => {
             try {
-                // 1. Models from direct parts
-                const directModels = await prisma.part.findMany({
-                    where: { brandId: brandId, stock: { gt: 0 }, modelId: { not: null } },
-                    distinct: ['modelId'],
-                    select: { modelId: true }
-                });
-
-                // 2. Models from compatibilities
-                const compatModels = await prisma.partCompatibility.findMany({
-                    where: { brandId: brandId, part: { stock: { gt: 0 } } },
-                    distinct: ['modelId'],
-                    select: { modelId: true }
-                });
+                // 1 & 2. Parallel index scans for active models of this brand
+                const [directModels, compatModels] = await Promise.all([
+                    prisma.part.findMany({
+                        where: { brandId: brandId, stock: { gt: 0 }, modelId: { not: null } },
+                        distinct: ['modelId'],
+                        select: { modelId: true }
+                    }),
+                    prisma.partCompatibility.findMany({
+                        where: { brandId: brandId, part: { stock: { gt: 0 } } },
+                        distinct: ['modelId'],
+                        select: { modelId: true }
+                    })
+                ]);
 
                 const activeModelIds = new Set([
                     ...directModels.map(p => p.modelId),
@@ -109,25 +109,26 @@ export async function getActivePartOptionsAction(brandId?: string, modelId?: str
                 let parts: { partItemId: string | null }[] = [];
                 
                 if (brandId || modelId) {
-                    const directParts = await prisma.part.findMany({
-                        where: {
-                            stock: { gt: 0 },
-                            partItemId: { not: null },
-                            brandId: brandId || undefined,
-                            modelId: modelId || undefined
-                        },
-                        distinct: ['partItemId'],
-                        select: { partItemId: true }
-                    });
-
-                    const compatParts = await prisma.partCompatibility.findMany({
-                        where: {
-                            brandId: brandId || undefined,
-                            modelId: modelId || undefined,
-                            part: { stock: { gt: 0 }, partItemId: { not: null } }
-                        },
-                        select: { part: { select: { partItemId: true } } }
-                    });
+                    const [directParts, compatParts] = await Promise.all([
+                        prisma.part.findMany({
+                            where: {
+                                stock: { gt: 0 },
+                                partItemId: { not: null },
+                                brandId: brandId || undefined,
+                                modelId: modelId || undefined
+                            },
+                            distinct: ['partItemId'],
+                            select: { partItemId: true }
+                        }),
+                        prisma.partCompatibility.findMany({
+                            where: {
+                                brandId: brandId || undefined,
+                                modelId: modelId || undefined,
+                                part: { stock: { gt: 0 }, partItemId: { not: null } }
+                            },
+                            select: { part: { select: { partItemId: true } } }
+                        })
+                    ]);
 
                     parts = [
                         ...directParts,
@@ -192,22 +193,21 @@ export async function getActiveCategoriesForModelAction(brandId: string, modelId
     return unstable_cache(
         async () => {
             try {
-                const allCategories = await prisma.partCategory.findMany({
-                    orderBy: { name: 'asc' },
-                    select: { id: true, name: true, slug: true, iconName: true }
-                });
-
-                // Split OR query for index performance
-                const directCategories = await prisma.part.findMany({
-                    where: { stock: { gt: 0 }, brandId, modelId, categoryId: { not: null } },
-                    distinct: ['categoryId'],
-                    select: { categoryId: true }
-                });
-
-                const compatCategories = await prisma.partCompatibility.findMany({
-                    where: { brandId, modelId, part: { stock: { gt: 0 }, categoryId: { not: null } } },
-                    select: { part: { select: { categoryId: true } } }
-                });
+                const [allCategories, directCategories, compatCategories] = await Promise.all([
+                    prisma.partCategory.findMany({
+                        orderBy: { name: 'asc' },
+                        select: { id: true, name: true, slug: true, iconName: true }
+                    }),
+                    prisma.part.findMany({
+                        where: { stock: { gt: 0 }, brandId, modelId, categoryId: { not: null } },
+                        distinct: ['categoryId'],
+                        select: { categoryId: true }
+                    }),
+                    prisma.partCompatibility.findMany({
+                        where: { brandId, modelId, part: { stock: { gt: 0 }, categoryId: { not: null } } },
+                        select: { part: { select: { categoryId: true } } }
+                    })
+                ]);
 
                 const activeIds = new Set([
                     ...directCategories.map(c => c.categoryId),
@@ -235,16 +235,17 @@ export async function getActiveSubcategoriesForModelAction(brandId: string, mode
     return unstable_cache(
         async () => {
             try {
-                const directSubcats = await prisma.part.findMany({
-                    where: { stock: { gt: 0 }, brandId, modelId, categoryId, subcategoryId: { not: null } },
-                    distinct: ['subcategoryId'],
-                    select: { subcategoryId: true }
-                });
-
-                const compatSubcats = await prisma.partCompatibility.findMany({
-                    where: { brandId, modelId, part: { stock: { gt: 0 }, categoryId, subcategoryId: { not: null } } },
-                    select: { part: { select: { subcategoryId: true } } }
-                });
+                const [directSubcats, compatSubcats] = await Promise.all([
+                    prisma.part.findMany({
+                        where: { stock: { gt: 0 }, brandId, modelId, categoryId, subcategoryId: { not: null } },
+                        distinct: ['subcategoryId'],
+                        select: { subcategoryId: true }
+                    }),
+                    prisma.partCompatibility.findMany({
+                        where: { brandId, modelId, part: { stock: { gt: 0 }, categoryId, subcategoryId: { not: null } } },
+                        select: { part: { select: { subcategoryId: true } } }
+                    })
+                ]);
 
                 const activeIds = new Set([
                     ...directSubcats.map(s => s.subcategoryId),
@@ -274,16 +275,17 @@ export async function getActivePartItemsForModelAction(brandId: string, modelId:
     return unstable_cache(
         async () => {
             try {
-                const directItems = await prisma.part.findMany({
-                    where: { stock: { gt: 0 }, brandId, modelId, subcategoryId, partItemId: { not: null } },
-                    distinct: ['partItemId'],
-                    select: { partItemId: true }
-                });
-
-                const compatItems = await prisma.partCompatibility.findMany({
-                    where: { brandId, modelId, part: { stock: { gt: 0 }, subcategoryId, partItemId: { not: null } } },
-                    select: { part: { select: { partItemId: true } } }
-                });
+                const [directItems, compatItems] = await Promise.all([
+                    prisma.part.findMany({
+                        where: { stock: { gt: 0 }, brandId, modelId, subcategoryId, partItemId: { not: null } },
+                        distinct: ['partItemId'],
+                        select: { partItemId: true }
+                    }),
+                    prisma.partCompatibility.findMany({
+                        where: { brandId, modelId, part: { stock: { gt: 0 }, subcategoryId, partItemId: { not: null } } },
+                        select: { part: { select: { partItemId: true } } }
+                    })
+                ]);
 
                 const activeIds = new Set([
                     ...directItems.map(i => i.partItemId),

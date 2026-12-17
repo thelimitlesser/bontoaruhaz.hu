@@ -449,11 +449,21 @@ export async function getSearchProducts(params: {
                 ];
             }
 
+            // Kompozit indexen keresztül előre lekérjük a kompatibilis partId-kat,
+            // így elkerüljük a lassú OR EXISTS (...) al-lekérdezést a 14 000+ soros Part táblán!
+            const compatRows = await prisma.partCompatibility.findMany({
+                where: compatibilityMatch,
+                select: { partId: true }
+            });
+            const compatPartIds = Array.from(new Set(compatRows.map(r => r.partId)));
+
             vehicleFilters.push(
                 { isUniversal: true },
-                primaryMatch,
-                { compatibilities: { some: compatibilityMatch } }
+                primaryMatch
             );
+            if (compatPartIds.length > 0) {
+                vehicleFilters.push({ id: { in: compatPartIds } });
+            }
         }
 
         if (vehicleFilters.length > 0) {
@@ -574,7 +584,7 @@ export async function getSearchProducts(params: {
             }
         };
         },
-        ["product-search-v2", JSON.stringify(params)],
+        ["product-search-v3", JSON.stringify(params)],
         { revalidate: 300, tags: ["products"] }
     )(params);
 }
@@ -1205,7 +1215,7 @@ export async function getCategoryPageDataAction(params: {
                 perPage
             };
         },
-        ["category-page-data-v4", JSON.stringify(params)],
+        ["category-page-data-v5", JSON.stringify(params)],
         { revalidate: 3600, tags: ["automotive", "parts", "categories", "products"] }
     )(params);
 }
