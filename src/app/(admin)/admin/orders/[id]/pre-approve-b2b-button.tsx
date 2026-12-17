@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { PackageCheck, Loader2, AlertCircle, Copy, Check } from "lucide-react";
+import { PackageCheck, Loader2, AlertCircle } from "lucide-react";
 import { preApproveB2BOrderAction } from "@/app/actions/order";
 import { useRouter } from "next/navigation";
 
@@ -16,18 +16,9 @@ export function PreApproveB2BButton({ orderId, status, b2bItems }: PreApproveB2B
     const [showConfirm, setShowConfirm] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [canFallbackManual, setCanFallbackManual] = useState(false);
-    const [copied, setCopied] = useState(false);
     const router = useRouter();
 
     if (status !== "PENDING" || b2bItems.length === 0) return null;
-
-    const codesText = b2bItems.map(i => `${i.code} (${i.quantity} db)`).join(", ");
-
-    const handleCopyCodes = () => {
-        navigator.clipboard?.writeText(b2bItems.map(i => i.code).join("\n"));
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-    };
 
     const handlePreApprove = (skipSupplierApi = false) => {
         setError(null);
@@ -65,20 +56,6 @@ export function PreApproveB2BButton({ orderId, status, b2bItems }: PreApproveB2B
                         <p className="text-xs text-purple-800 dark:text-purple-300 leading-relaxed">
                             A gomb megnyomására a rendszer <strong>automatikusan beküldi a rendelést az Iharos &amp; Goller SOAP API-n</strong>, majd a státusz <strong>„Iharostól berendelve”</strong> állapotra vált (a vevőnek itt még NEM megy ki külön e-mail). <strong>PannonXP címke és számla még NEM készül</strong> — azokat majd a csomag beérkezése után generálod!
                         </p>
-                    </div>
-
-                    <div className="bg-white dark:bg-zinc-900 border border-purple-200 dark:border-purple-800 rounded-xl p-3 flex items-center justify-between gap-2">
-                        <div className="text-xs font-mono text-gray-800 dark:text-gray-200 truncate">
-                            <span className="font-bold text-purple-700 dark:text-purple-400">Iharos cikkszám(ok):</span> {codesText}
-                        </div>
-                        <button
-                            type="button"
-                            onClick={handleCopyCodes}
-                            className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-lg text-[11px] font-bold transition-colors"
-                        >
-                            {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                            {copied ? "Másolva" : "Másolás"}
-                        </button>
                     </div>
 
                     <div className="flex gap-3">
