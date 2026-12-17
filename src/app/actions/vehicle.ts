@@ -10,9 +10,9 @@ export async function getBrandsAction() {
                 // To avoid slow Postgres Seq Scans from OR + relation SOME queries,
                 // we break it down into direct index scans and combine in JS.
                 
-                // 1. Get brand IDs from actual parts in stock
+                // 1. Get brand IDs from actual parts in stock that have a matched model
                 const directBrands = await prisma.part.findMany({
-                    where: { stock: { gt: 0 }, brandId: { not: null } },
+                    where: { stock: { gt: 0 }, brandId: { not: null }, modelId: { not: null } },
                     distinct: ['brandId'],
                     select: { brandId: true }
                 });
@@ -46,7 +46,7 @@ export async function getBrandsAction() {
                 return []; 
             }
         },
-        ['getBrandsAction-cache-v3'],
+        ['getBrandsAction-cache-v4'],
         { revalidate: 3600, tags: ['vehicle-brands'] }
     )();
 }
