@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Circle, Clock, CreditCard, Package, Truck, CheckCircle2, MapPin } from "lucide-react";
+import { Check, Circle, Clock, CreditCard, Package, Truck, CheckCircle2, MapPin, PackageCheck } from "lucide-react";
 
 interface TimelineStep {
     id: string;
@@ -8,6 +8,7 @@ interface TimelineStep {
     description?: string;
     status: "complete" | "current" | "upcoming";
     icon: any;
+    accent?: "purple";
 }
 
 interface OrderTimelineProps {
@@ -18,15 +19,17 @@ interface OrderTimelineProps {
     trackingNumber?: string | null;
     shippingMethod?: string | null;
     createdAt?: Date;
+    hasB2BItems?: boolean;
+    supplierOrderId?: string | null;
 }
 
-export function OrderTimeline({ status, paymentStatus, paymentMethod, invoiceId, trackingNumber, shippingMethod, createdAt }: OrderTimelineProps) {
+export function OrderTimeline({ status, paymentStatus, paymentMethod, invoiceId, trackingNumber, shippingMethod, createdAt, hasB2BItems = false, supplierOrderId }: OrderTimelineProps) {
     const isPaid = paymentStatus === "PAID" || paymentStatus === "paid";
+    const isOrderedFromSupplier = status === "ORDERED_FROM_SUPPLIER";
     const isProcessed = ["PROCESSING", "SHIPPED", "DELIVERED", "READY_FOR_PICKUP"].includes(status);
     const isShipped = ["SHIPPED", "DELIVERED"].includes(status);
     const isDelivered = status === "DELIVERED";
     const isPickup = shippingMethod === "PICKUP";
-    // Better: use the prop if we add it, but for now let's use status logic
     const isReadyForPickup = status === "READY_FOR_PICKUP";
 
     const steps: TimelineStep[] = [
@@ -44,11 +47,27 @@ export function OrderTimeline({ status, paymentStatus, paymentMethod, invoiceId,
             status: isPaid ? "complete" : "current",
             icon: CreditCard
         },
+        ...(hasB2BItems ? [{
+            id: "iharos",
+            label: "Iharos berendelés",
+            description: isProcessed
+                ? "Beérkezett"
+                : isOrderedFromSupplier
+                    ? (supplierOrderId ? `Berendelve (#${supplierOrderId})` : "Beérkezésre vár (1-2 nap)")
+                    : "Berendelésre vár",
+            status: (isProcessed ? "complete" : "current") as "complete" | "current" | "upcoming",
+            icon: PackageCheck,
+            accent: "purple" as const
+        }] : []),
         {
             id: "processing",
             label: "Feldolgozás",
-            description: isReadyForPickup ? "Összekészítve" : (invoiceId ? "Számla elküldve" : "Jóváhagyásra vár"),
-            status: isProcessed ? "complete" : (!isPaid && paymentMethod !== "COD" ? "upcoming" : "current"),
+            description: isReadyForPickup ? "Összekészítve" : (invoiceId ? "Számla elküldve" : (hasB2BItems && !isOrderedFromSupplier && !isProcessed ? "Iharos után aktiválódik" : "Jóváhagyásra vár")),
+            status: isProcessed
+                ? "complete"
+                : hasB2BItems
+                    ? (isOrderedFromSupplier ? "current" : "upcoming")
+                    : (!isPaid && paymentMethod !== "COD" ? "upcoming" : "current"),
             icon: Package
         },
         {
@@ -81,9 +100,13 @@ export function OrderTimeline({ status, paymentStatus, paymentMethod, invoiceId,
                             <div className={`
                                 flex h-10 w-10 items-center justify-center rounded-full border-2 transition-all duration-300
                                 ${step.status === "complete" 
-                                    ? "bg-[var(--color-primary)] border-[var(--color-primary)] text-white shadow-lg shadow-[var(--color-primary)]/20" 
+                                    ? step.accent === "purple"
+                                        ? "bg-purple-600 border-purple-600 text-white shadow-lg shadow-purple-600/20"
+                                        : "bg-[var(--color-primary)] border-[var(--color-primary)] text-white shadow-lg shadow-[var(--color-primary)]/20"
                                     : step.status === "current"
-                                    ? "bg-white dark:bg-zinc-900 border-[var(--color-primary)] text-[var(--color-primary)] animate-pulse"
+                                    ? step.accent === "purple"
+                                        ? "bg-white dark:bg-zinc-900 border-purple-600 text-purple-600 animate-pulse"
+                                        : "bg-white dark:bg-zinc-900 border-[var(--color-primary)] text-[var(--color-primary)] animate-pulse"
                                     : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-white/10 text-gray-400"}
                             `}>
                                 {step.status === "complete" ? <Check className="w-5 h-5" /> : <Icon className="w-5 h-5" />}

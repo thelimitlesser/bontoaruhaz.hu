@@ -94,6 +94,8 @@ export default async function OrderDetailPage({ params }: { params: { id: string
                     trackingNumber={order.trackingNumber}
                     shippingMethod={order.shippingMethod}
                     createdAt={order.createdAt}
+                    hasB2BItems={hasB2BItems}
+                    supplierOrderId={order.supplierOrderId}
                 />
             </div>
 
