@@ -21,7 +21,7 @@ export function ApproveOrderButton({ orderId, status, paymentMethod, shippingMet
     const [packageCount, setPackageCount] = useState<number>(initialPackageCount || itemCount || 1);
     const router = useRouter();
 
-    if (status !== 'PENDING') return null;
+    if (status !== 'PENDING' && status !== 'ORDERED_FROM_SUPPLIER') return null;
 
     const isCard = paymentMethod === 'CARD';
     const isPickup = shippingMethod === 'PICKUP';

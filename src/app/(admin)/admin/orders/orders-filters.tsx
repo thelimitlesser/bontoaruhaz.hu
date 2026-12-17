@@ -13,6 +13,7 @@ interface DropdownOption {
 const STATUS_OPTS: DropdownOption[] = [
     { value: "", label: "Mind" },
     { value: "PENDING", label: "Jóváhagyásra vár", dot: "bg-amber-500" },
+    { value: "ORDERED_FROM_SUPPLIER", label: "Iharos & Goller", dot: "bg-fuchsia-500" },
     { value: "PROCESSING", label: "Csomagolás alatt", dot: "bg-blue-500" },
     { value: "READY_FOR_PICKUP", label: "Átvehető", dot: "bg-orange-500" },
     { value: "SHIPPED", label: "Szállítva", dot: "bg-indigo-500" },

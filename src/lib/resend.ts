@@ -396,3 +396,38 @@ export async function sendAdminNewOrderNotification(order: any) {
         console.error('Error sending AdminNewOrderNotification email:', error);
     }
 }
+
+export async function sendOrderOrderedFromSupplierEmail(order: any, customerEmail: string) {
+    if (!resend) return;
+
+    try {
+        const shortId = order.id.split('-')[0].toUpperCase();
+        const subject = `Rendelését visszaigazoltuk – Alkatrész beérkezése folyamatban (#${shortId})`;
+
+        const html = `
+            ${getEmailHeader(subject, '#7c3aed')}
+            <h2 style="margin: 0 0 12px 0; color: ${COLORS.text}; font-size: 20px;">Kedves Vásárlónk!</h2>
+            <p style="color: ${COLORS.text}; font-size: 15px; line-height: 1.6; margin-bottom: 16px;">
+                Örömmel értesítjük, hogy a <strong>#${shortId}</strong> számú rendelését feldolgoztuk, és a külső raktárból érkező új alkatrész(ek) berendelése megtörtént.
+            </p>
+            <div style="background-color: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 10px; padding: 16px; margin-bottom: 20px;">
+                <p style="margin: 0; color: #5b21b6; font-size: 14px; line-height: 1.5;">
+                    <strong>📦 Várható beérkezés és feladás:</strong> 1–2 munkanap.<br/>
+                    Amint az alkatrész megérkezik hozzánk és átadjuk a futárszolgálatnak, külön értesítő e-mailt küldünk a számlával és a csomagkövetési számmal!
+                </p>
+            </div>
+            ${getItemsTableHtml(order.items || [], order.totalAmount, order.shippingCost)}
+            ${getEmailFooter()}
+        `;
+
+        await resend.emails.send({
+            from: 'Bontóáruház <info@bontoaruhaz.hu>',
+            to: customerEmail,
+            subject,
+            html
+        });
+        console.log(`[EMAIL] Sent ORDERED_FROM_SUPPLIER email for ${order.id} to ${customerEmail}`);
+    } catch (error) {
+        console.error('[EMAIL] Failed to send ORDERED_FROM_SUPPLIER email:', error);
+    }
+}

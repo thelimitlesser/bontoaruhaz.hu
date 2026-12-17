@@ -55,10 +55,17 @@ export function ProductCard({
 
     // Parse images CSV
     const imageList = isPrisma
-        ? (product.images ? product.images.split(',') : [])
-        : [product.image];
+        ? (product.images && product.images !== '[]' ? product.images.split(',').filter(Boolean) : [])
+        : [product.image].filter(Boolean);
 
-    const mainImage = imageList[0] || 'https://placehold.co/600x400/1a1a1a/cccccc?text=Bontóáruház';
+    const mainImage = imageList[0] || '/logo_orange.png';
+    // Iharos termékkártyákon a ~8 KB-os minipict bélyegképet töltjük be a villámgyors listanézethez
+    const IHAROS_FULL_PREFIX = 'https://webshop.iharosauto.hu/Images/IH/ARUK/';
+    const IHAROS_MINI_PREFIX = 'https://webshop.iharosauto.hu/Images/IH/minipict/ARUK/';
+    const cardImage = mainImage.startsWith(IHAROS_FULL_PREFIX)
+        ? mainImage.replace(IHAROS_FULL_PREFIX, IHAROS_MINI_PREFIX)
+        : mainImage;
+    const [imgSrc, setImgSrc] = useState(cardImage);
     
     // Format year range
     const formatYear = () => {
@@ -126,7 +133,7 @@ export function ProductCard({
                     {/* Blurred Background Layer */}
                     <div className="absolute inset-0 overflow-hidden">
                         <Image
-                            src={mainImage}
+                            src={imgSrc}
                             alt=""
                             fill
                             className={clsx(
@@ -139,11 +146,18 @@ export function ProductCard({
 
                     {/* Foreground Sharp Image */}
                     <Image
-                        src={mainImage}
+                        src={imgSrc}
                         alt={product.name}
                         fill
                         onLoad={() => setIsLoaded(true)}
-                        onError={() => setIsLoaded(true)}
+                        onError={() => {
+                            if (imgSrc.startsWith(IHAROS_MINI_PREFIX)) {
+                                setImgSrc(mainImage);
+                            } else if (imgSrc !== '/logo_orange.png') {
+                                setImgSrc('/logo_orange.png');
+                            }
+                            setIsLoaded(true);
+                        }}
                         className={clsx(
                             "object-contain z-10 transition-transform duration-700 ease-out group-hover:scale-105 drop-shadow-xl",
                             isLoaded ? "opacity-100" : "opacity-0"
@@ -160,6 +174,15 @@ export function ProductCard({
                         {(() => {
                             if (!product?.name) return "Név nélküli termék";
                             if (!product.isCompatibilityMatch || !contextBrandName || !contextModelName) return product.name;
+
+                            // B2B formátum ("Műszaki név - Autó (Évjárat)"): őrizzük meg a pontos műszaki nevet, csak az autót + évjáratot cseréljük!
+                            if (product.name.includes(" - ")) {
+                                const techPart = product.name.split(" - ")[0].trim();
+                                const yr = (product.yearFrom && product.yearTo)
+                                    ? ` (${product.yearFrom}-${product.yearTo})`
+                                    : product.yearFrom ? ` (${product.yearFrom}-)` : product.yearTo ? ` (-${product.yearTo})` : "";
+                                return `${techPart} - ${contextBrandName} ${contextModelName}${yr}`;
+                            }
                             
                             // Note: We used to use partItemName directly, but that strips manual segments like "Facelift".
                             // Now we fall back to the replacement logic below which is more robust.

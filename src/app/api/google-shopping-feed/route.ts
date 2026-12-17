@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getProductUrl } from '@/utils/slug';
+import { IHAROS_PARTNER_ID } from '@/lib/b2b';
 
 export const revalidate = 3600; // Cache feed for 1 hour
 
@@ -17,24 +18,45 @@ export async function GET() {
     const baseUrl = 'https://www.bontoaruhaz.hu';
 
     try {
-        const parts = await prisma.part.findMany({
+        const partSelect = {
+            id: true,
+            name: true,
+            description: true,
+            priceGross: true,
+            priceNet: true,
+            stock: true,
+            sku: true,
+            condition: true,
+            images: true,
+            VehicleBrand: { select: { name: true } },
+            VehicleModel: { select: { name: true } }
+        };
+
+        // Saját bontott alkatrészek mindig elsőbbséggel elöl, majd a maradék helyre jönnek a képpel rendelkező B2B tételek
+        const ownParts = await prisma.part.findMany({
             where: {
-                stock: { gt: 0 }
+                stock: { gt: 0 },
+                partnerId: { not: IHAROS_PARTNER_ID },
+                images: { notIn: ['', '[]'] }
             },
-            select: {
-                id: true,
-                name: true,
-                description: true,
-                priceGross: true,
-                priceNet: true,
-                stock: true,
-                sku: true,
-                images: true,
-                VehicleBrand: { select: { name: true } },
-                VehicleModel: { select: { name: true } }
-            },
-            take: 1000
+            select: partSelect,
+            orderBy: { createdAt: 'desc' },
+            take: 5000
         });
+
+        const remaining = Math.max(0, 5000 - ownParts.length);
+        const b2bParts = remaining > 0 ? await prisma.part.findMany({
+            where: {
+                stock: { gt: 0 },
+                partnerId: IHAROS_PARTNER_ID,
+                images: { notIn: ['', '[]'] } // Google Merchant Center csak képpel rendelkező terméket fogad el!
+            },
+            select: partSelect,
+            orderBy: { createdAt: 'desc' },
+            take: remaining
+        }) : [];
+
+        const parts = [...ownParts, ...b2bParts];
 
         let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
         xml += `<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">\n`;

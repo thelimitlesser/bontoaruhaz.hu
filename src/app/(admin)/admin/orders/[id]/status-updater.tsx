@@ -15,6 +15,7 @@ export function OrderStatusUpdater({ orderId, currentStatus }: { orderId: string
 
     const statusOptions = [
         { value:"PENDING", label:"Függőben" },
+        { value:"ORDERED_FROM_SUPPLIER", label:"Beszállítótól megrendelve (B2B)" },
         { value:"READY_FOR_PICKUP", label:"Átvehető" },
         { value:"PROCESSING", label:"Feldolgozás alatt" },
         { value:"SHIPPED", label:"Szállítva" },

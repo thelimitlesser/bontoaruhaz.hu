@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getProductUrl } from "@/utils/slug";
+import { IHAROS_PARTNER_ID } from "@/lib/b2b";
 
 export const revalidate = 7200; // Cache XML feed on CDN for 2 hours (saves huge CPU spikes)
 
@@ -72,7 +73,9 @@ export async function GET() {
     try {
         const parts = await prisma.part.findMany({
             where: {
-                stock: { gt: 0 }
+                stock: { gt: 0 },
+                partnerId: { not: IHAROS_PARTNER_ID }, // Racing Bazár XML-be csak a saját bontott alkatrészek mennek
+                images: { notIn: ['', '[]'] }
             },
             include: {
                 VehicleBrand: true,
@@ -90,7 +93,8 @@ export async function GET() {
             },
             orderBy: {
                 createdAt: "desc"
-            }
+            },
+            take: 5000
         });
 
         const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://bontoaruhaz.hu";

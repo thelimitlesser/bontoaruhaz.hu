@@ -170,20 +170,30 @@ export function OrderItemDetails({ item }: OrderItemDetailsProps) {
 
                 <div className="flex flex-wrap gap-2 mt-1">
                     {item.part?.partner?.businessName === 'Iharos & Goller Kft.' || item.part?.condition === 'NEW' ? (
-                        <span className="text-xs uppercase tracking-wider px-2 py-1 bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 rounded font-black border border-purple-300 dark:border-purple-700 shadow-sm flex items-center gap-1">
-                            📦 B2B KÜLSŐ BESZÁLLÍTÓ (Iharos)
-                        </span>
+                        <>
+                            <span className="text-xs uppercase tracking-wider px-2 py-1 bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 rounded font-black border border-purple-300 dark:border-purple-700 shadow-sm flex items-center gap-1">
+                                📦 B2B KÜLSŐ BESZÁLLÍTÓ (Iharos)
+                            </span>
+                            <span className="text-xs uppercase tracking-wider px-2 py-1 bg-zinc-100 dark:bg-zinc-800 rounded font-black text-zinc-900 dark:text-white border border-zinc-200 dark:border-zinc-700 shadow-sm select-all">
+                                CIKKSZÁM: {item.part?.productCode || item.part?.sku || 'N/A'}
+                            </span>
+                            <span className="text-xs px-2 py-1 bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 rounded font-bold border border-amber-200 dark:border-amber-700">
+                                ⏳ Előbb rendeld meg az Iharostól (1-2 nap), csak beérkezés után zárd PXP-be!
+                            </span>
+                        </>
                     ) : (
-                        <span className="text-xs uppercase tracking-wider px-2 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 rounded font-bold border border-blue-200 dark:border-blue-800 shadow-sm">
-                            Saját Bontott Raktár
-                        </span>
+                        <>
+                            <span className="text-xs uppercase tracking-wider px-2 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 rounded font-bold border border-blue-200 dark:border-blue-800 shadow-sm">
+                                Saját Bontott Raktár
+                            </span>
+                            <span className="text-xs uppercase tracking-wider px-2 py-1 bg-zinc-100 dark:bg-zinc-800 rounded font-black text-zinc-900 dark:text-white border border-zinc-200 dark:border-zinc-700 shadow-sm">
+                                SKU: {item.part?.sku || 'N/A'}
+                            </span>
+                            <span className="text-xs uppercase tracking-wider px-2 py-1 bg-orange-50 dark:bg-orange-500/10 rounded font-black text-orange-700 dark:text-orange-400 border border-orange-200 dark:border-orange-500/20 shadow-sm">
+                                REF: {item.part?.productCode || 'N/A'}
+                            </span>
+                        </>
                     )}
-                    <span className="text-xs uppercase tracking-wider px-2 py-1 bg-zinc-100 dark:bg-zinc-800 rounded font-black text-zinc-900 dark:text-white border border-zinc-200 dark:border-zinc-700 shadow-sm">
-                        SKU: {item.part?.sku || 'N/A'}
-                    </span>
-                    <span className="text-xs uppercase tracking-wider px-2 py-1 bg-orange-50 dark:bg-orange-500/10 rounded font-black text-orange-700 dark:text-orange-400 border border-orange-200 dark:border-orange-500/20 shadow-sm">
-                        REF: {item.part?.productCode || 'N/A'}
-                    </span>
                 </div>
 
                 {/* Description Toggle */}

@@ -4,13 +4,14 @@ import { performPxpManifest, trackShipment, cancelPxpShipment, getBulkPxpLabels,
 import { prisma } from "@/lib/prisma";
 import { stripe } from "@/lib/stripe";
 import { revalidatePath } from "next/cache";
+import { IHAROS_PARTNER_ID } from "@/lib/b2b";
 
 export async function cancelOrder(orderId: string) {
     try {
         // 1. Fetch order details to get tracking number, items, and stripe intent
         const order = await prisma.order.findUnique({
             where: { id: orderId },
-            include: { items: true }
+            include: { items: { include: { part: { select: { partnerId: true } } } } }
         });
 
         if (!order) {
@@ -45,9 +46,10 @@ export async function cancelOrder(orderId: string) {
             }
         }
 
-        // 4. Return items to stock
+        // 4. Return items to stock (csak saját bontott terméknél; B2B készletet a napi szinkron kezeli)
         for (const item of order.items) {
-            if (item.partId) {
+            const isExternalB2B = item.part?.partnerId === IHAROS_PARTNER_ID;
+            if (item.partId && !isExternalB2B) {
                 await prisma.part.update({
                     where: { id: item.partId },
                     data: {

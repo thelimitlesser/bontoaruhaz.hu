@@ -614,12 +614,16 @@ export async function getCategoryProductCounts(brandId: string, modelId: string)
 }
 
 export async function getNextReferenceNumber() {
-    // We need to find the highest NUMERIC productCode.
-    // Aggregating _max on a string field does lexicographical comparison (e.g. "TEST-1" > "1000")
-    // So we fetch and filter in memory for now.
+    // Kizárólag a saját bontott raktár termékeinek hivatkozási számait nézzük,
+    // így a külső B2B partnerek (Iharos stb.) sosem lassítják és nem keverik össze a sorszámokat!
     const parts = await prisma.part.findMany({
         where: {
-            productCode: { not: null }
+            productCode: { not: null },
+            partner: {
+                user: {
+                    role: { not: 'PARTNER' }
+                }
+            }
         },
         select: {
             productCode: true
@@ -1005,6 +1009,8 @@ export const getProductMetadataAction = cache(async (idOrSku: string) => {
                     description: true,
                     images: true,
                     sku: true,
+                    condition: true,
+                    partnerId: true,
                     priceGross: true,
                     originalPrice: true,
                     VehicleBrand: { select: { name: true } },
@@ -1028,6 +1034,8 @@ export const getProductMetadataAction = cache(async (idOrSku: string) => {
                         description: true,
                         images: true,
                         sku: true,
+                        condition: true,
+                        partnerId: true,
                         priceGross: true,
                         originalPrice: true,
                         VehicleBrand: { select: { name: true } },
@@ -1044,13 +1052,15 @@ export const getProductMetadataAction = cache(async (idOrSku: string) => {
                     name: dbPart.name,
                     description: dbPart.description,
                     images: dbPart.images,
-                    sku: dbPart.sku
+                    sku: dbPart.sku,
+                    condition: dbPart.condition,
+                    partnerId: dbPart.partnerId
                 },
                 brandName: dbPart.VehicleBrand?.name || "",
                 modelName: dbPart.VehicleModel?.name || "",
             };
         },
-        ["prod-meta-v4", idOrSku],
+        ["prod-meta-v5", idOrSku],
         { revalidate: 86400, tags: ["products"] }
     )(idOrSku);
 });

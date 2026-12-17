@@ -3,10 +3,12 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { stripe } from "@/lib/stripe";
-import { sendOrderReceivedEmail, sendOrderConfirmedEmail, sendOrderReadyForPickupEmail, sendOrderManualInvoiceEmail, sendAdminNewOrderNotification } from "@/lib/resend";
+import { sendOrderReceivedEmail, sendOrderConfirmedEmail, sendOrderReadyForPickupEmail, sendOrderManualInvoiceEmail, sendAdminNewOrderNotification, sendOrderOrderedFromSupplierEmail } from "@/lib/resend";
 import { createBillingoInvoice } from "@/lib/billingo";
 import { createPxpShipment } from "@/lib/shipping/pannon-xp";
 import { calculateShippingPriceForItems } from "@/lib/shipping/pxp-rates";
+import { IHAROS_PARTNER_ID } from "@/lib/b2b";
+import { isIharosSoapConfigured, placeIharosOrder } from "@/lib/b2b/iharos-soap";
 
 export async function createPendingOrder(data: {
     userId?: string;
@@ -172,11 +174,15 @@ export async function finalizeStripeOrder(paymentIntentId: string, sessionId?: s
 
         try {
             for (const item of order.items) {
-                // Decrement stock
-                await prisma.part.update({
-                    where: { id: item.partId },
-                    data: { stock: { decrement: item.quantity } }
-                });
+                // Külső B2B partner (pl. Iharos) alkatrészénél NE csökkentsük 0-ra a készletet,
+                // mert a nagykernél több darab van belőle, és a napi szinkron tartja karban a készletet!
+                const isExternalB2B = item.part?.partnerId === 'cc487120-a18a-472b-9fd0-f21a5631da2a';
+                if (!isExternalB2B && item.partId) {
+                    await prisma.part.update({
+                        where: { id: item.partId },
+                        data: { stock: { decrement: item.quantity } }
+                    });
+                }
 
                 // Clear reservation
                 let orderSessionId = sessionId;
@@ -189,7 +195,7 @@ export async function finalizeStripeOrder(paymentIntentId: string, sessionId?: s
                     }
                 }
 
-                if (orderSessionId) {
+                if (orderSessionId && item.partId) {
                     await prisma.reservation.deleteMany({
                         where: { partId: item.partId, sessionId: orderSessionId }
                     });
@@ -307,13 +313,17 @@ export async function createOrder(data: {
     // Handle stock decrement and reservation cleanup
     try {
         for (const item of items) {
-            // Decrement actual stock (NEM töröljük a terméket, csak a stock csökken)
-            await prisma.part.update({
-                where: { id: item.id },
-                data: {
-                    stock: { decrement: item.quantityInCart }
-                }
-            });
+            const dbItem = order.items.find(oi => oi.partId === item.id);
+            const isExternalB2B = dbItem?.part?.partnerId === 'cc487120-a18a-472b-9fd0-f21a5631da2a';
+            // Decrement actual stock csak saját bontott terméknél (B2B-nél a napi szinkron kezeli)
+            if (!isExternalB2B) {
+                await prisma.part.update({
+                    where: { id: item.id },
+                    data: {
+                        stock: { decrement: item.quantityInCart }
+                    }
+                });
+            }
 
             // Delete reservation if order is placed
             if (sessionId) {
@@ -746,6 +756,74 @@ export async function changeOrderShippingMethod(orderId: string, newMethod: 'PIC
     } catch (error: any) {
         console.error("Error changing shipping method:", error);
         return { success: false, error: error.message || "Hiba történt a szállítási mód módosításakor." };
+    }
+}
+
+export async function preApproveB2BOrderAction(
+    orderId: string,
+    options?: { skipSupplierApi?: boolean }
+) {
+    try {
+        const order = await prisma.order.findUnique({
+            where: { id: orderId },
+            include: { items: { include: { part: true } } }
+        });
+
+        if (!order) return { success: false, error: "A rendelés nem található." };
+        if (order.status !== 'PENDING') {
+            return { success: false, error: "Csak függőben lévő (PENDING) rendelésnél használható az előzetes jóváhagyás." };
+        }
+
+        const iharosItems = order.items
+            .filter((item) => item.part?.partnerId === IHAROS_PARTNER_ID && item.part?.sku)
+            .map((item) => ({
+                itemNo: item.part!.sku!,
+                quantity: item.quantity,
+            }));
+
+        let supplierOrderIds: number[] = [];
+        let supplierReceiveDate: string | undefined;
+        let supplierDryRun = false;
+
+        if (iharosItems.length > 0 && isIharosSoapConfigured() && !options?.skipSupplierApi) {
+            const soapRes = await placeIharosOrder(iharosItems);
+            if (!soapRes.success) {
+                console.error("Iharos SOAP order failed for order", orderId, soapRes.error);
+                return {
+                    success: false,
+                    error: soapRes.error || "Nem sikerült leadni a rendelést az Iharos rendszerébe.",
+                    canFallbackManual: true,
+                };
+            }
+            supplierOrderIds = soapRes.orderIdentifiers;
+            supplierReceiveDate = soapRes.receiveDate;
+            supplierDryRun = soapRes.dryRun;
+            console.log(
+                `Iharos SOAP order placed for order ${orderId}: dryRun=${soapRes.dryRun}, confirmed=${soapRes.confirmed}, receiveDate=${soapRes.receiveDate}, ids=${supplierOrderIds.join(",")}`
+            );
+        }
+
+        const supplierRef = supplierOrderIds.length > 0
+            ? supplierOrderIds.join(", ")
+            : (supplierReceiveDate || null);
+
+        await prisma.order.update({
+            where: { id: orderId },
+            data: {
+                status: 'ORDERED_FROM_SUPPLIER',
+                ...(supplierRef ? { supplierOrderId: supplierRef } : {})
+            }
+        });
+
+        // Az 1. lépésnél (Iharos berendelés) NEM küldünk köztes e-mailt a vevőnek —
+        // csak a végleges jóváhagyáskor kap értesítést a számlával és a PannonXP nyomkövetéssel.
+
+        revalidatePath(`/admin/orders/${orderId}`);
+        revalidatePath('/admin/orders');
+        return { success: true, supplierOrderIds, dryRun: supplierDryRun };
+    } catch (error: any) {
+        console.error("Error in preApproveB2BOrderAction:", error);
+        return { success: false, error: error.message || "Hiba történt az előzetes jóváhagyás során." };
     }
 }
 

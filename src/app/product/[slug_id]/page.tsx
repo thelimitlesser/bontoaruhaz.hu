@@ -80,18 +80,25 @@ export async function generateMetadata({
       partNameClean = partNameClean.replace(/\(\??\d{4}\s*-\s*\??\d{4}\)/g, '').replace(/\(\??\d{4}-től\)/g, '').replace(/\(\??\d{4}-ig\)/g, '').trim();
     }
 
-    const title = `Gyári Bontott ${brandName} ${modelName} ${partNameClean} ${contextYears}`.trim() + " - Garanciával | Bontóáruház";
+    const isNewPart = (dbPart.condition || "USED").toUpperCase() === "NEW" || dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a";
+    const titlePrefix = isNewPart ? "Új Utángyártott" : "Gyári Bontott";
+    const title = `${titlePrefix} ${brandName} ${modelName} ${partNameClean} ${contextYears}`.trim() + " - Garanciával | Bontóáruház";
     const description = dbPart.description 
       ? dbPart.description.slice(0, 155) + "..." 
-      : `Minőségi, bevizsgált gyári bontott ${brandName} ${modelName} ${dbPart.name} alkatrész garanciával és gyors országos kiszállítással a Bontóáruházban.`;
+      : isNewPart
+        ? `Új, utángyártott ${brandName} ${modelName} ${dbPart.name} alkatrész garanciával és országos kiszállítással a Bontóáruházban.`
+        : `Minőségi, bevizsgált gyári bontott ${brandName} ${modelName} ${dbPart.name} alkatrész garanciával és gyors országos kiszállítással a Bontóáruházban.`;
 
-    const images = (dbPart.images || "").split(",").filter(img => img.length > 0);
+    const rawImages = (dbPart.images || "").trim();
+    const images = rawImages === "[]" ? [] : rawImages.split(",").filter(img => img.length > 0 && img !== "[]");
     const mainImage = images.length > 0 ? images[0] : "https://bontoaruhaz.hu/logo_orange.png";
 
     return {
       title,
       description,
-      keywords: [`${brandName} ${modelName} alkatrész`, `${dbPart.name} ára`, "bontott autóalkatrész", "gyári alkatrész", "autóbontó online"],
+      keywords: isNewPart
+        ? [`${brandName} ${modelName} alkatrész`, `${dbPart.name} ára`, "új utángyártott autóalkatrész", "autóalkatrész online"]
+        : [`${brandName} ${modelName} alkatrész`, `${dbPart.name} ára`, "bontott autóalkatrész", "gyári alkatrész", "autóbontó online"],
       alternates: {
         canonical: `https://bontoaruhaz.hu/product/${canonicalSlugId}`,
       },
@@ -216,8 +223,9 @@ export default async function ProductPage({
     "FELÚJÍTOTT": "Felújított"
   };
 
-  const images = (dbPart.images || "").split(",").filter(img => img.length > 0);
-  const mainImage = images.length > 0 ? images[0] : "/placeholder.png";
+  const rawImagesStr = (dbPart.images || "").trim();
+  const images = rawImagesStr === "[]" ? [] : rawImagesStr.split(",").filter(img => img.length > 0 && img !== "[]");
+  const mainImage = images.length > 0 ? images[0] : "/logo_orange.png";
 
   const cookieStore = await cookies();
   const sessionId = cookieStore.get("bontoaruhaz-session-id")?.value || null;
@@ -233,35 +241,45 @@ export default async function ProductPage({
   // Re-generate product name if dynamic
   let finalDisplayName = dbPart.name;
   if (isDynamicNaming && contextBrand && contextModel) {
-    const primaryBrand = brandObj?.name || "";
-    const primaryModel = modelObj?.name || "";
-    
-    if (primaryBrand && primaryModel) {
-      const primaryFull = `${primaryBrand} ${primaryModel}`;
-      if (finalDisplayName.toLowerCase().includes(primaryFull.toLowerCase())) {
-        const regex = new RegExp(primaryFull.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-        finalDisplayName = finalDisplayName.replace(regex, `${contextBrand.name} ${contextModel.name}`);
-      } else if (finalDisplayName.toLowerCase().includes(primaryBrand.toLowerCase())) {
-        const regex = new RegExp(primaryBrand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-        finalDisplayName = finalDisplayName.replace(regex, contextBrand.name);
-      }
-    }
-    
-    // Fallback: Prepend if no swap happened or brands/models missing in original name
-    if (finalDisplayName === dbPart.name && !finalDisplayName.toLowerCase().startsWith(contextBrand.name.toLowerCase())) {
-      finalDisplayName = `${contextBrand.name} ${contextModel.name} ${partItemName || dbPart.name}`;
-    }
-
-    // NEW: Replace the year range if it exists in the name
-    if (displayYearFrom || displayYearTo) {
-      const newYearStr = (displayYearFrom && displayYearTo) 
-        ? `(${displayYearFrom} - ${displayYearTo})` 
-        : displayYearFrom ? `(${displayYearFrom}-)` : `(-${displayYearTo})`;
+    if (dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a") {
+      // B2B terméknél: megőrizzük a pontos Iharos műszaki nevet (" - " előtti rész),
+      // és csak a mögötte lévő jármű + évjárat részt cseréljük le a keresett autóra!
+      const techPart = dbPart.name.includes(" - ") ? dbPart.name.split(" - ")[0].trim() : dbPart.name;
+      const newYearStr = (displayYearFrom && displayYearTo)
+        ? ` (${displayYearFrom}-${displayYearTo})`
+        : displayYearFrom ? ` (${displayYearFrom}-)` : displayYearTo ? ` (-${displayYearTo})` : "";
+      finalDisplayName = `${techPart} - ${contextBrand.name} ${contextModel.name}${newYearStr}`;
+    } else {
+      const primaryBrand = brandObj?.name || "";
+      const primaryModel = modelObj?.name || "";
       
-      // Pattern to match common year formats in our names: (2000-2010) or (2000 - 2010), including optional ?
-      const yearRegex = /\(\??\d{4}\s*-\s*\??\d{4}\)|\(\??\d{4}-től\)|\(\??\d{4}-ig\)/g;
-      if (yearRegex.test(finalDisplayName)) {
-        finalDisplayName = finalDisplayName.replace(yearRegex, newYearStr);
+      if (primaryBrand && primaryModel) {
+        const primaryFull = `${primaryBrand} ${primaryModel}`;
+        if (finalDisplayName.toLowerCase().includes(primaryFull.toLowerCase())) {
+          const regex = new RegExp(primaryFull.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+          finalDisplayName = finalDisplayName.replace(regex, `${contextBrand.name} ${contextModel.name}`);
+        } else if (finalDisplayName.toLowerCase().includes(primaryBrand.toLowerCase())) {
+          const regex = new RegExp(primaryBrand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+          finalDisplayName = finalDisplayName.replace(regex, contextBrand.name);
+        }
+      }
+      
+      // Fallback: Prepend if no swap happened or brands/models missing in original name
+      if (finalDisplayName === dbPart.name && !finalDisplayName.toLowerCase().startsWith(contextBrand.name.toLowerCase())) {
+        finalDisplayName = `${contextBrand.name} ${contextModel.name} ${partItemName || dbPart.name}`;
+      }
+
+      // NEW: Replace the year range if it exists in the name
+      if (displayYearFrom || displayYearTo) {
+        const newYearStr = (displayYearFrom && displayYearTo) 
+          ? `(${displayYearFrom} - ${displayYearTo})` 
+          : displayYearFrom ? `(${displayYearFrom}-)` : `(-${displayYearTo})`;
+        
+        // Pattern to match common year formats in our names: (2000-2010) or (2000 - 2010), including optional ?
+        const yearRegex = /\(\??\d{4}\s*-\s*\??\d{4}\)|\(\??\d{4}-től\)|\(\??\d{4}-ig\)/g;
+        if (yearRegex.test(finalDisplayName)) {
+          finalDisplayName = finalDisplayName.replace(yearRegex, newYearStr);
+        }
       }
     }
   }
@@ -502,30 +520,57 @@ export default async function ProductPage({
                     </div>
                   </div>
 
-                  {/* OEM Part Number (Gyári Cikkszám) - Full width on mobile so long codes fit without truncation */}
-                  {product.sku && (
-                    <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 bg-background rounded-2xl border border-border flex items-start gap-2.5 sm:gap-3">
-                      <Factory className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">Gyári Cikkszám</div>
-                        <div className="font-mono text-sm sm:text-lg font-bold text-foreground mt-0.5 tracking-tight break-all select-all">
-                          {product.sku.toUpperCase()}
+                  {/* Gyári Cikkszám (OE) + Hivatkozási szám */}
+                  {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a" ? (
+                    <>
+                      {/* B2B: Cikkszám = gyári OE szám(ok) */}
+                      {dbPart.oemNumbers && dbPart.oemNumbers.trim() && dbPart.oemNumbers.trim() !== "[]" && (
+                        <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 bg-background rounded-2xl border border-border flex items-start gap-2.5 sm:gap-3">
+                          <Factory className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">Cikkszám (OE)</div>
+                            <div className="font-mono text-xs sm:text-sm font-bold text-foreground mt-0.5 tracking-tight break-words select-all leading-snug">
+                              {dbPart.oemNumbers}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                      {/* B2B: Hivatkozási szám = Iharos rendelési kód (sku) */}
+                      <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 bg-background rounded-2xl border border-border flex items-start gap-2 sm:gap-3">
+                        <Hash className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">Hivatkozási szám</div>
+                          <div className="font-mono text-sm sm:text-lg font-bold text-foreground mt-0.5 break-all select-all">
+                            {(product.sku || dbPart?.productCode || "-").toUpperCase()}
+                          </div>
                         </div>
                       </div>
-                    </div>
+                    </>
+                  ) : (
+                    <>
+                      {product.sku && (
+                        <div className="col-span-2 sm:col-span-1 p-3 sm:p-4 bg-background rounded-2xl border border-border flex items-start gap-2.5 sm:gap-3">
+                          <Factory className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">Gyári Cikkszám</div>
+                            <div className="font-mono text-sm sm:text-lg font-bold text-foreground mt-0.5 tracking-tight break-all select-all">
+                              {product.sku.toUpperCase()}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                      <div className={clsx(
+                        "p-3 sm:p-4 bg-background rounded-2xl border border-border flex items-start gap-2 sm:gap-3",
+                        !dbPart.engineCode ? "col-span-2 sm:col-span-1" : "col-span-1"
+                      )}>
+                        <Hash className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">Hivatkozási szám</div>
+                          <div className="font-mono text-sm sm:text-lg font-bold text-foreground mt-0.5">{dbPart?.productCode || "-"}</div>
+                        </div>
+                      </div>
+                    </>
                   )}
-
-                  {/* Reference code (Hivatkozási szám) */}
-                  <div className={clsx(
-                    "p-3 sm:p-4 bg-background rounded-2xl border border-border flex items-start gap-2 sm:gap-3",
-                    !dbPart.engineCode ? "col-span-2 sm:col-span-1" : "col-span-1"
-                  )}>
-                    <Hash className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">Hivatkozási szám</div>
-                      <div className="font-mono text-sm sm:text-lg font-bold text-foreground mt-0.5">{dbPart?.productCode || "-"}</div>
-                    </div>
-                  </div>
 
                   {/* Engine Code (Motorkód) */}
                   {dbPart.engineCode && (
@@ -553,45 +598,56 @@ export default async function ProductPage({
                       Termékleírás
                     </h3>
                     <div className="text-foreground leading-relaxed max-w-none prose prose-p:text-foreground">
-                    {/* First line is the header, make it bold and stand out */}
-                    {dbPart.description && dbPart.description.split('\n').map((line, i) => (
-                      <p 
-                        key={i} 
-                        className={i === 0 ? "font-bold mb-6 text-lg uppercase tracking-tight" : "mb-2 text-foreground"}
-                      >
-                        {isDynamicNaming && i === 0 && contextBrand && contextModel
-                          ? (() => {
-                              const primaryBrand = brandObj?.name || "";
-                              const primaryModel = modelObj?.name || "";
-                              let newHeader = line.replace(/\\n/g, '\n');
-                              
-                              if (primaryBrand && primaryModel) {
-                                  const primaryFull = `${primaryBrand} ${primaryModel}`;
-                                  if (newHeader.toLowerCase().includes(primaryFull.toLowerCase())) {
-                                      const regex = new RegExp(primaryFull.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-                                      newHeader = newHeader.replace(regex, `${contextBrand.name} ${contextModel.name}`);
-                                  } else if (newHeader.toLowerCase().includes(primaryBrand.toLowerCase())) {
-                                      const regex = new RegExp(primaryBrand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-                                      newHeader = newHeader.replace(regex, contextBrand.name);
-                                  }
-                              }
+                    {/* B2B terméknél: dinamikus fejléc a pontos, keresett autóhoz igazított terméknévvel + alatta a leírás */}
+                    {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a" ? (
+                      <>
+                        <p className="font-bold mb-4 text-lg uppercase tracking-tight">
+                          ELADÓ ÚJ, UTÁNGYÁRTOTT {finalDisplayName.toUpperCase()}
+                        </p>
+                        <p className="mb-2 text-foreground">
+                          Új, utángyártott alkatrész.
+                        </p>
+                      </>
+                    ) : (
+                      dbPart.description && dbPart.description.split('\n').map((line, i) => (
+                        <p 
+                          key={i} 
+                          className={i === 0 ? "font-bold mb-6 text-lg uppercase tracking-tight" : "mb-2 text-foreground"}
+                        >
+                          {isDynamicNaming && i === 0 && contextBrand && contextModel
+                            ? (() => {
+                                const primaryBrand = brandObj?.name || "";
+                                const primaryModel = modelObj?.name || "";
+                                let newHeader = line.replace(/\\n/g, '\n');
+                                
+                                if (primaryBrand && primaryModel) {
+                                    const primaryFull = `${primaryBrand} ${primaryModel}`;
+                                    if (newHeader.toLowerCase().includes(primaryFull.toLowerCase())) {
+                                        const regex = new RegExp(primaryFull.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+                                        newHeader = newHeader.replace(regex, `${contextBrand.name} ${contextModel.name}`);
+                                    } else if (newHeader.toLowerCase().includes(primaryBrand.toLowerCase())) {
+                                        const regex = new RegExp(primaryBrand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+                                        newHeader = newHeader.replace(regex, contextBrand.name);
+                                    }
+                                }
 
-                              // NEW: Also replace year range in the description header
-                              const yearRegex = /\(\??\d{4}\s*-\s*\??\d{4}\)|\(\??\d{4}-től\)|\(\??\d{4}-ig\)/g;
-                              if (yearRegex.test(newHeader)) {
-                                  newHeader = newHeader.replace(yearRegex, yearString ? `(${yearString})` : '');
-                              }
+                                // NEW: Also replace year range in the description header
+                                const yearRegex = /\(\??\d{4}\s*-\s*\??\d{4}\)|\(\??\d{4}-től\)|\(\??\d{4}-ig\)/g;
+                                if (yearRegex.test(newHeader)) {
+                                    newHeader = newHeader.replace(yearRegex, yearString ? `(${yearString})` : '');
+                                }
 
-                              // Fallback if no swap happened
-                              if (newHeader === line && !newHeader.toLowerCase().includes(contextBrand.name.toLowerCase())) {
-                                  return `ELADÓ GYÁRI ${normalizedCondition === 'USED' || normalizedCondition === 'HASZNÁLT' ? 'HASZNÁLT' : normalizedCondition === 'NEW' || normalizedCondition === 'ÚJ' ? 'ÚJ' : 'FELÚJÍTOTT'} ${contextBrand.name.toUpperCase()} ${contextModel.name.toUpperCase()} ${partItemName?.toUpperCase() || ''} ${yearString ? `(${yearString})` : ''}`;
-                              }
+                                // Fallback if no swap happened
+                                if (newHeader === line && !newHeader.toLowerCase().includes(contextBrand.name.toLowerCase())) {
+                                    return `ELADÓ GYÁRI ${normalizedCondition === 'USED' || normalizedCondition === 'HASZNÁLT' ? 'HASZNÁLT' : normalizedCondition === 'NEW' || normalizedCondition === 'ÚJ' ? 'ÚJ' : 'FELÚJÍTOTT'} ${contextBrand.name.toUpperCase()} ${contextModel.name.toUpperCase()} ${partItemName?.toUpperCase() || ''} ${yearString ? `(${yearString})` : ''}`;
+                                }
 
-                              return newHeader.toUpperCase();
-                            })()
-                          : line.replace(/\\n/g, '\n')}
-                      </p>
-                    ))}
+                                return newHeader.toUpperCase();
+                              })()
+                            : line.replace(/\\n/g, '\n')}
+                        </p>
+                      ))
+                    )}
 
                     {/* Meta-info icons below the text */}
                     <div className="mt-8 pt-6 border-t border-border space-y-4 text-sm italic">
@@ -599,7 +655,12 @@ export default async function ProductPage({
                         <div className="p-2 bg-foreground/[0.03] rounded-lg">
                           <Truck className="w-4 h-4 text-[var(--color-primary)]" />
                         </div>
-                        <p className="text-foreground">Szállítási idő: <span className="font-black">1-3 munkanap.</span></p>
+                        <p className="text-foreground">
+                          Szállítási idő:{" "}
+                          <span className="font-black">
+                            {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a" ? "2-4 munkanap." : "1-3 munkanap."}
+                          </span>
+                        </p>
                       </div>
                     </div>
                     </div>
@@ -665,16 +726,24 @@ export default async function ProductPage({
 
 
 
-                  <div className="mt-2 text-xs sm:text-sm text-emerald-600 font-bold flex items-center gap-2">
-                    <Truck className="w-4 h-4" />
-                    Raktárról azonnal szállítjuk
-                  </div>
+                  {dbPart.partnerId !== "cc487120-a18a-472b-9fd0-f21a5631da2a" && (
+                    <div className="mt-2 text-xs sm:text-sm text-emerald-600 font-bold flex items-center gap-2">
+                      <Truck className="w-4 h-4 shrink-0" />
+                      Raktárról azonnal szállítjuk
+                    </div>
+                  )}
                 </div>
 
                 <div className="h-px bg-border w-full my-6" />
 
                 {/* Stock & Buy Button */}
                 <div className="space-y-4">
+                  {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a" && (
+                    <div className="text-xs sm:text-sm text-blue-600 font-bold flex items-center gap-2">
+                      <Truck className="w-4 h-4 shrink-0" />
+                      Külső raktár
+                    </div>
+                  )}
                   <div className="flex items-center justify-between text-sm font-bold">
                     <span className="text-gray-600">Készleten:</span>
                     <span className="flex items-center gap-2 text-foreground">
@@ -688,7 +757,9 @@ export default async function ProductPage({
                           <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
                         )}
                       </span>
-                      {remainingOnShelf} darab
+                      {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a"
+                        ? (product.quantity > 0 ? "Elérhető" : "Elfogyott")
+                        : `${remainingOnShelf} darab`}
                     </span>
                   </div>
 

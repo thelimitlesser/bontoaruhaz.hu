@@ -77,7 +77,7 @@ export function InventoryStats({
         : "Aktív kapcsolat";
 
     return (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             {/* 1. Összes Alkatrész */}
             <motion.div
                 whileHover={{ y: -2 }}
@@ -198,6 +198,52 @@ export function InventoryStats({
                     Hiányzó Gyári SKU vagy fotó — kattints a listázáshoz
                 </p>
             </motion.button>
+
+            {/* 4. B2B Partner Szinkron */}
+            <motion.div
+                whileHover={{ y: -2 }}
+                className="bg-white/90 backdrop-blur-md border border-white rounded-2xl p-4 sm:p-5 shadow-[0_10px_28px_-10px_rgba(15,23,42,0.08)] flex flex-col justify-between gap-3"
+            >
+                <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-purple-50 border border-purple-200/70 flex items-center justify-center text-purple-600 shrink-0">
+                            <Layers className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-[10px] font-extrabold text-gray-400 uppercase tracking-wider truncate">
+                                B2B Partner Szinkron
+                            </p>
+                            <div className="flex items-center gap-1.5 mt-0.5">
+                                <span className="relative flex h-2 w-2 shrink-0">
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                                </span>
+                                <span className="text-xs font-black text-gray-900 truncate">
+                                    Iharos &amp; Goller ({b2bCount} db)
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={handleManualSync}
+                        disabled={isSyncing}
+                        title="Manuális szinkronizálás indítása"
+                        aria-label="Manuális szinkronizálás indítása"
+                        className="w-9 h-9 rounded-full bg-gray-100 hover:bg-orange-50 text-gray-600 hover:text-[#FF5500] border border-gray-200/80 hover:border-orange-200 flex items-center justify-center transition-all cursor-pointer shrink-0 disabled:opacity-60"
+                    >
+                        <RefreshCw className={`w-4 h-4 ${isSyncing ? "animate-spin text-[#FF5500]" : ""}`} />
+                    </button>
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] font-semibold">
+                    <span className="text-gray-500">Utolsó frissítés:</span>
+                    <span className={`font-extrabold ${syncNote ? "text-emerald-600" : "text-gray-700"}`}>
+                        {syncNote || formattedSync}
+                    </span>
+                </div>
+            </motion.div>
         </div>
     );
 }
