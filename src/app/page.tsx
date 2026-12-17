@@ -16,7 +16,7 @@ export default async function Home() {
       <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start w-full max-w-full">
 
         {/* HERO SECTION */}
-        <section className="relative w-full min-h-[85dvh] flex items-center justify-center p-2 sm:p-20 mt-16 sm:mt-20 z-0">
+        <section className="relative w-full min-h-[85dvh] flex items-center justify-center p-2 sm:p-20 mt-16 sm:mt-20 z-20">
           {/* Animated Background */}
           <HeroBackground />
 
@@ -38,7 +38,7 @@ export default async function Home() {
             </div>
 
             {/* MAIN SEARCH WIDGET */}
-            <div className="w-full text-left transform translate-y-0 sm:translate-y-4 px-1 sm:px-0 min-h-[300px] sm:min-h-[160px]">
+            <div className="relative z-30 w-full text-left transform translate-y-0 sm:translate-y-4 px-1 sm:px-0 min-h-[300px] sm:min-h-[160px]">
               <VehicleSelector initialBrands={activeBrands} initialModelsMap={modelsMap} initialPartOptions={initialPartOptions} />
             </div>
 
