@@ -53,15 +53,14 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
 
     return (
         <div className="space-y-4 w-full">
-            {/* 
-                FINAL STABLE GALLERY 
-                - Rounded Corners (3rem)
-                - Strong Neon Border & Shadow
-            */}
+            {/* Thin Orange Gradient Border Frame */}
+            <div
+                className="w-full p-[2px] bg-gradient-to-br from-orange-500 via-orange-400 to-amber-300 shadow-[0_14px_34px_-12px_rgba(255,107,0,0.28)]"
+                style={{ borderRadius: '50px' }}
+            >
             <div
                 className="relative w-full aspect-[4/3] bg-zinc-100 dark:bg-zinc-900 overflow-hidden group transition-all duration-300 cursor-zoom-in touch-pan-y" style={{
-                    borderRadius: '50px',
-                    border: '1px solid var(--color-border)',
+                    borderRadius: '48px',
                 }}
                 onClick={() => setIsFullscreen(true)}
             >
@@ -112,6 +111,7 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
                         </button>
                     </>
                 )}
+            </div>
             </div>
 
             {/* Pagination Dots */}
