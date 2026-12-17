@@ -2,18 +2,14 @@ export const revalidate = 3600;
 export const dynamicParams = true;
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getBrandBySlugAction, getBrandsAction, getModelsByBrandAction } from "@/app/actions/vehicle";
+import { getBrandBySlugAction, getModelsByBrandAction } from "@/app/actions/vehicle";
 import { BrandModelsList } from "@/components/brand/brand-models-list";
 import { Metadata } from "next";
 import Image from "next/image";
 
 export async function generateStaticParams() {
-    try {
-        const brands = await getBrandsAction();
-        return brands.map((b) => ({ brandSlug: b.slug }));
-    } catch {
-        return [];
-    }
+    // On-demand ISR: Vercel CDN az első látogatáskor cache-eli, így buildnél nem terheli túl a DB connection poolt
+    return [];
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ brandSlug: string }> }): Promise<Metadata> {
