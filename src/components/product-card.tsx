@@ -59,13 +59,7 @@ export function ProductCard({
         : [product.image].filter(Boolean);
 
     const mainImage = imageList[0] || '/logo_orange.png';
-    // Iharos termékkártyákon a ~8 KB-os minipict bélyegképet töltjük be a villámgyors listanézethez
-    const IHAROS_FULL_PREFIX = 'https://webshop.iharosauto.hu/Images/IH/ARUK/';
-    const IHAROS_MINI_PREFIX = 'https://webshop.iharosauto.hu/Images/IH/minipict/ARUK/';
-    const cardImage = mainImage.startsWith(IHAROS_FULL_PREFIX)
-        ? mainImage.replace(IHAROS_FULL_PREFIX, IHAROS_MINI_PREFIX)
-        : mainImage;
-    const [imgSrc, setImgSrc] = useState(cardImage);
+    const [imgSrc, setImgSrc] = useState(mainImage);
     
     // Format year range
     const formatYear = () => {
@@ -149,11 +143,10 @@ export function ProductCard({
                         src={imgSrc}
                         alt={product.name}
                         fill
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                         onLoad={() => setIsLoaded(true)}
                         onError={() => {
-                            if (imgSrc.startsWith(IHAROS_MINI_PREFIX)) {
-                                setImgSrc(mainImage);
-                            } else if (imgSrc !== '/logo_orange.png') {
+                            if (imgSrc !== '/logo_orange.png') {
                                 setImgSrc('/logo_orange.png');
                             }
                             setIsLoaded(true);
