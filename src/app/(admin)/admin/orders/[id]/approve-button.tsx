@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle, Loader2, AlertCircle, AlertTriangle, X } from "lucide-react";
+import { CheckCircle, Loader2, AlertCircle, AlertTriangle, X, Lock } from "lucide-react";
 import { approveOrder } from "@/app/actions/order";
 import { useRouter } from "next/navigation";
 
@@ -12,9 +12,10 @@ interface ApproveOrderButtonProps {
     shippingMethod: string;
     itemCount?: number;
     initialPackageCount?: number;
+    disabledUntilPreApproved?: boolean;
 }
 
-export function ApproveOrderButton({ orderId, status, paymentMethod, shippingMethod, itemCount = 1, initialPackageCount }: ApproveOrderButtonProps) {
+export function ApproveOrderButton({ orderId, status, paymentMethod, shippingMethod, itemCount = 1, initialPackageCount, disabledUntilPreApproved = false }: ApproveOrderButtonProps) {
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [showConfirm, setShowConfirm] = useState(false);
@@ -63,14 +64,26 @@ export function ApproveOrderButton({ orderId, status, paymentMethod, shippingMet
     return (
         <div className="space-y-2">
             {!showConfirm ? (
-                <button
-                    onClick={() => setShowConfirm(true)}
-                    disabled={isLoading}
-                    className="w-full flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-800/50 text-white font-bold py-3 px-6 rounded-xl transition-all shadow-lg shadow-emerald-900/20"
-                >
-                    <CheckCircle className="w-5 h-5" />
-                    RENDELÉS JÓVÁHAGYÁSA
-                </button>
+                <div className="space-y-1.5">
+                    <button
+                        onClick={() => !disabledUntilPreApproved && setShowConfirm(true)}
+                        disabled={isLoading || disabledUntilPreApproved}
+                        title={disabledUntilPreApproved ? "Előbb az 1. lépés (Iharos berendelés) elvégzése szükséges!" : undefined}
+                        className={`w-full flex items-center justify-center gap-2 font-bold py-3 px-6 rounded-xl transition-all ${
+                            disabledUntilPreApproved
+                                ? "bg-gray-200 dark:bg-zinc-800 text-gray-400 dark:text-zinc-500 cursor-not-allowed border border-gray-300/80 dark:border-zinc-700 shadow-none"
+                                : "bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-800/50 text-white shadow-lg shadow-emerald-900/20"
+                        }`}
+                    >
+                        {disabledUntilPreApproved ? <Lock className="w-4 h-4" /> : <CheckCircle className="w-5 h-5" />}
+                        RENDELÉS JÓVÁHAGYÁSA
+                    </button>
+                    {disabledUntilPreApproved && (
+                        <p className="text-[11px] text-center text-gray-500 font-medium">
+                            Előbb kattints a fenti lila „1. Lépés: Előzetes Jóváhagyás” gombra!
+                        </p>
+                    )}
+                </div>
             ) : (
                 <div className="bg-emerald-50 dark:bg-emerald-900/10 border-2 border-emerald-500 rounded-xl p-4 shadow-lg animate-in slide-in-from-bottom-2">
                     <h3 className="text-emerald-800 dark:text-emerald-300 font-bold mb-2 flex items-center gap-2">

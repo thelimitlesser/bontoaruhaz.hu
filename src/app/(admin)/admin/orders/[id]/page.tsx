@@ -127,41 +127,44 @@ export default async function OrderDetailPage({ params }: { params: { id: string
             )}
 
             <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                {hasB2BItems && order.status === 'PENDING' && (
-                    <div className="md:col-span-2">
+                <div className="space-y-4">
+                    <PaymentStatusUpdater 
+                        orderId={order.id} 
+                        currentPaymentStatus={order.paymentStatus || 'PENDING'} 
+                        orderStatus={order.status || 'PENDING'} 
+                        paymentMethod={order.paymentMethod || 'CARD'} 
+                        shippingMethod={order.shippingMethod || 'DELIVERY'}
+                        trackingNumber={order.trackingNumber}
+                    />
+                    <IssueInvoiceButton 
+                        orderId={order.id}
+                        invoiceId={order.invoiceId}
+                        shippingMethod={order.shippingMethod || 'DELIVERY'}
+                        paymentStatus={order.paymentStatus || 'PENDING'}
+                    />
+                </div>
+                <div className="space-y-4">
+                    {hasB2BItems && order.status === 'PENDING' && (
                         <PreApproveB2BButton
                             orderId={order.id}
                             status={order.status}
                             b2bItems={b2bItems}
                         />
-                    </div>
-                )}
-                <PaymentStatusUpdater 
-                    orderId={order.id} 
-                    currentPaymentStatus={order.paymentStatus || 'PENDING'} 
-                    orderStatus={order.status || 'PENDING'} 
-                    paymentMethod={order.paymentMethod || 'CARD'} 
-                    shippingMethod={order.shippingMethod || 'DELIVERY'}
-                    trackingNumber={order.trackingNumber}
-                />
-                <ApproveOrderButton 
-                    orderId={order.id} 
-                    status={order.status || 'PENDING'} 
-                    paymentMethod={order.paymentMethod || 'CARD'} 
-                    shippingMethod={order.shippingMethod || 'DELIVERY'} 
-                    itemCount={order.items?.length || 1}
-                />
-                <MarkAsPickedUpButton 
-                    orderId={order.id}
-                    status={order.status || 'PENDING'}
-                    shippingMethod={order.shippingMethod || 'DELIVERY'}
-                />
-                <IssueInvoiceButton 
-                    orderId={order.id}
-                    invoiceId={order.invoiceId}
-                    shippingMethod={order.shippingMethod || 'DELIVERY'}
-                    paymentStatus={order.paymentStatus || 'PENDING'}
-                />
+                    )}
+                    <ApproveOrderButton 
+                        orderId={order.id} 
+                        status={order.status || 'PENDING'} 
+                        paymentMethod={order.paymentMethod || 'CARD'} 
+                        shippingMethod={order.shippingMethod || 'DELIVERY'} 
+                        itemCount={order.items?.length || 1}
+                        disabledUntilPreApproved={hasB2BItems && order.status === 'PENDING'}
+                    />
+                    <MarkAsPickedUpButton 
+                        orderId={order.id}
+                        status={order.status || 'PENDING'}
+                        shippingMethod={order.shippingMethod || 'DELIVERY'}
+                    />
+                </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
