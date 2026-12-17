@@ -1,10 +1,20 @@
 export const revalidate = 3600;
+export const dynamicParams = true;
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getBrandBySlugAction, getModelsByBrandAction } from "@/app/actions/vehicle";
+import { getBrandBySlugAction, getBrandsAction, getModelsByBrandAction } from "@/app/actions/vehicle";
 import { BrandModelsList } from "@/components/brand/brand-models-list";
 import { Metadata } from "next";
 import Image from "next/image";
+
+export async function generateStaticParams() {
+    try {
+        const brands = await getBrandsAction();
+        return brands.map((b) => ({ brandSlug: b.slug }));
+    } catch {
+        return [];
+    }
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ brandSlug: string }> }): Promise<Metadata> {
     try {

@@ -1,18 +1,10 @@
 export const revalidate = 3600;
 import { Metadata } from 'next'
-import { prisma } from '@/lib/prisma'
+import { getBrandAndModelBySlugAction } from '@/app/actions/vehicle'
 
 export async function generateMetadata({ params }: { params: Promise<{ brandSlug: string; modelSlug: string }> }): Promise<Metadata> {
     const { brandSlug, modelSlug } = await params
-    
-    // Fetch brand and model in parallel
-    const brand = await prisma.vehicleBrand.findUnique({ where: { slug: brandSlug } });
-    const model = await prisma.vehicleModel.findFirst({ 
-        where: { 
-            slug: modelSlug,
-            brandId: brand?.id 
-        } 
-    });
+    const { brand, model } = await getBrandAndModelBySlugAction(brandSlug, modelSlug);
 
     if (!brand || !model) return { title: 'Modell nem található' }
 

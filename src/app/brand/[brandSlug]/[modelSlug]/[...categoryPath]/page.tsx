@@ -1,8 +1,8 @@
 export const revalidate = 3600;
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { Navbar } from "@/components/navbar";
 import { prisma } from "@/lib/prisma";
+import { getBrandAndModelBySlugAction, getCategoryBySlugAction } from "@/app/actions/vehicle";
 import { CategoryProductsContent } from "@/components/category-products-content";
 import { getCategoryPageDataAction } from "@/app/actions/product";
 import type { Metadata } from 'next';
@@ -27,14 +27,10 @@ export async function generateMetadata({
         const subcatSlug = subcatSlugFromPath || (resolvedSearchParams.subcat as string | undefined);
         const partItemSlug = partItemSlugFromPath || (resolvedSearchParams.item as string | undefined);
 
-        const [brand, category] = await Promise.all([
-            prisma.vehicleBrand.findUnique({ where: { slug: brandSlug } }),
-            prisma.partCategory.findUnique({ where: { slug: categorySlug } })
+        const [{ brand, model }, category] = await Promise.all([
+            getBrandAndModelBySlugAction(brandSlug, modelSlug),
+            getCategoryBySlugAction(categorySlug)
         ]);
-
-        const model = brand 
-            ? await prisma.vehicleModel.findFirst({ where: { slug: modelSlug, brandId: brand.id } })
-            : null;
 
         if (!brand || !model || !category) {
             return { 
@@ -112,14 +108,10 @@ export default async function CategoryProductsPage({
         redirect(queryString ? `${newPath}?${queryString}` : newPath);
     }
 
-    const [brand, category] = await Promise.all([
-        prisma.vehicleBrand.findUnique({ where: { slug: brandSlug } }),
-        prisma.partCategory.findUnique({ where: { slug: categorySlug } })
+    const [{ brand, model }, category] = await Promise.all([
+        getBrandAndModelBySlugAction(brandSlug, modelSlug),
+        getCategoryBySlugAction(categorySlug)
     ]);
-
-    const model = brand 
-        ? await prisma.vehicleModel.findFirst({ where: { slug: modelSlug, brandId: brand.id } })
-        : null;
 
     if (!brand || !model || !category) {
         notFound();

@@ -345,6 +345,20 @@ export async function getBrandAndModelBySlugAction(brandSlug: string, modelSlug:
     )();
 }
 
+export async function getCategoryBySlugAction(categorySlug: string) {
+    if (!categorySlug) return null;
+    return unstable_cache(
+        async () => {
+            return prisma.partCategory.findUnique({
+                where: { slug: categorySlug },
+                select: { id: true, name: true, slug: true, iconName: true }
+            });
+        },
+        [`category-by-slug-v1-${categorySlug}`],
+        { revalidate: 3600, tags: ['categories'] }
+    )();
+}
+
 export async function getVehicleSelectorDataAction() {
     try {
         const brands = await getBrandsAction();

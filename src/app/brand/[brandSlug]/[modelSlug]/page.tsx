@@ -1,10 +1,15 @@
 export const revalidate = 3600;
+export const dynamicParams = true;
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getActiveCategoriesForModelAction, getBrandAndModelBySlugAction } from "@/app/actions/vehicle";
 import { ArrowRight, Search, PlusCircle } from "lucide-react";
 import { getCategoryIcon } from "@/utils/icon-mapping";
 import { Metadata } from "next";
+
+export async function generateStaticParams() {
+    return [];
+}
 
 export async function generateMetadata({ params }: { params: Promise<{ brandSlug: string; modelSlug: string }> }): Promise<Metadata> {
     const { brandSlug, modelSlug } = await params;
