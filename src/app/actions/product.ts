@@ -574,7 +574,7 @@ export async function getSearchProducts(params: {
             }
         };
         },
-        ["product-search", JSON.stringify(params)],
+        ["product-search-v2", JSON.stringify(params)],
         { revalidate: 300, tags: ["products"] }
     )(params);
 }
@@ -881,7 +881,7 @@ export async function getRelatedProducts(
                 return [];
             }
         },
-        ["related-products", currentProductId, contextBrandId || "", contextModelId || ""], // Include context in cache key
+        ["related-products-v2", currentProductId, contextBrandId || "", contextModelId || ""], // Include context in cache key
         { revalidate: 3600, tags: ["products"] }
     )(currentProductId, modelId, brandId, take, contextBrandId, contextModelId);
 }
@@ -1205,7 +1205,7 @@ export async function getCategoryPageDataAction(params: {
                 perPage
             };
         },
-        ["category-page-data-v3", JSON.stringify(params)],
+        ["category-page-data-v4", JSON.stringify(params)],
         { revalidate: 3600, tags: ["automotive", "parts", "categories", "products"] }
     )(params);
 }
