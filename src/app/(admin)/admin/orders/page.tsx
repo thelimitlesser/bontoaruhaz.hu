@@ -401,7 +401,7 @@ export default async function OrdersPage({
                                                     </div>
                                                     {b2bCount > 0 && (
                                                         <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200 w-fit">
-                                                            {isMixedB2b ? "Vegyes B2B" : "B2B"}
+                                                            {isMixedB2b ? "Vegyes · Iharos" : "Iharos"}
                                                         </span>
                                                     )}
                                                 </div>
