@@ -215,7 +215,30 @@ const MRENDEL_SCHEMA_XML = `
             </xs:complexType>
           </xs:element>`;
 
-const SYSINFO_SCHEMA_XML = `
+const SYSINFO_SEND_SCHEMA_XML = `
+          <xs:element name="SYSINFO">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="HAVIDATUM" type="xs:dateTime" default="0001-01-01T00:00:00.0000000+01:00" minOccurs="0" />
+                <xs:element name="NAPIDATUM" type="xs:dateTime" default="0001-01-01T00:00:00.0000000+01:00" minOccurs="0" />
+                <xs:element name="EXEDATUM" type="xs:dateTime" default="0001-01-01T00:00:00.0000000+01:00" minOccurs="0" />
+                <xs:element name="Customer_x0020_No" type="xs:string" default="" minOccurs="0" />
+                <xs:element name="HW_x0020_key_x0020_string" type="xs:string" default="" minOccurs="0" />
+                <xs:element name="Modem_x0020_identifier" type="xs:string" default="" minOccurs="0" />
+                <xs:element name="DATUM" type="xs:string" default="" minOccurs="0" />
+                <xs:element name="IDO" type="xs:string" default="" minOccurs="0" />
+                <xs:element name="RENDEL" type="xs:boolean" default="false" minOccurs="0" />
+                <xs:element name="STORNO" type="xs:boolean" default="false" minOccurs="0" />
+                <xs:element name="SZAMLA" type="xs:boolean" default="false" minOccurs="0" />
+                <xs:element name="FRISSIT" type="xs:boolean" default="false" minOccurs="0" />
+                <xs:element name="RENDSZAM" type="xs:string" default="" minOccurs="0" />
+                <xs:element name="VER" type="xs:boolean" default="true" minOccurs="0" />
+                <xs:element name="HW_x0020_Key_x0020_number" type="xs:string" default="" minOccurs="0" />
+              </xs:sequence>
+            </xs:complexType>
+          </xs:element>`;
+
+const SYSINFO_CONFIRM_SCHEMA_XML = `
           <xs:element name="SYSINFO">
             <xs:complexType>
               <xs:sequence>
@@ -298,7 +321,7 @@ export async function sendIharosModemOrder(
         <xs:schema id="Dbfek" xmlns="" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
           <xs:element name="Dbfek" msdata:IsDataSet="true" msdata:Locale="hu-HU">
             <xs:complexType>
-              <xs:choice minOccurs="0" maxOccurs="unbounded">${MRENDEL_SCHEMA_XML}${SYSINFO_SCHEMA_XML}
+              <xs:choice minOccurs="0" maxOccurs="unbounded">${MRENDEL_SCHEMA_XML}${SYSINFO_SEND_SCHEMA_XML}
               </xs:choice>
             </xs:complexType>
           </xs:element>
@@ -430,7 +453,7 @@ export async function confirmIharosModemOrder(
         <xs:schema id="Dbfek" xmlns="" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
           <xs:element name="Dbfek" msdata:IsDataSet="true" msdata:Locale="hu-HU">
             <xs:complexType>
-              <xs:choice minOccurs="0" maxOccurs="unbounded">${SYSINFO_SCHEMA_XML}
+              <xs:choice minOccurs="0" maxOccurs="unbounded">${SYSINFO_CONFIRM_SCHEMA_XML}
               </xs:choice>
             </xs:complexType>
           </xs:element>

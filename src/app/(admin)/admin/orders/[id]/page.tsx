@@ -109,6 +109,11 @@ export default async function OrderDetailPage({ params }: { params: { id: string
                                     ⏳ Iharostól berendelve – beérkezésre vár
                                 </span>
                             )}
+                            {order.supplierOrderId && (
+                                <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-white text-purple-900 border border-purple-300 shadow-xs">
+                                    Iharos rend. sz.: #{order.supplierOrderId}
+                                </span>
+                            )}
                         </div>
                         <p className="text-xs text-purple-900 dark:text-purple-200">
                             {order.status === "PENDING"

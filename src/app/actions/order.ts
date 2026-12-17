@@ -782,6 +782,7 @@ export async function preApproveB2BOrderAction(
             }));
 
         let supplierOrderIds: number[] = [];
+        let supplierReceiveDate: string | undefined;
         let supplierDryRun = false;
 
         if (iharosItems.length > 0 && isIharosSoapConfigured() && !options?.skipSupplierApi) {
@@ -795,30 +796,27 @@ export async function preApproveB2BOrderAction(
                 };
             }
             supplierOrderIds = soapRes.orderIdentifiers;
+            supplierReceiveDate = soapRes.receiveDate;
             supplierDryRun = soapRes.dryRun;
             console.log(
                 `Iharos SOAP order placed for order ${orderId}: dryRun=${soapRes.dryRun}, confirmed=${soapRes.confirmed}, receiveDate=${soapRes.receiveDate}, ids=${supplierOrderIds.join(",")}`
             );
         }
 
+        const supplierRef = supplierOrderIds.length > 0
+            ? supplierOrderIds.join(", ")
+            : (supplierReceiveDate || null);
+
         await prisma.order.update({
             where: { id: orderId },
             data: {
-                status: 'ORDERED_FROM_SUPPLIER'
+                status: 'ORDERED_FROM_SUPPLIER',
+                ...(supplierRef ? { supplierOrderId: supplierRef } : {})
             }
         });
 
-        // Vevői értesítő e-mail kiküldése (számla és PXP címke még NEM készül!)
-        try {
-            const billingData = typeof order.billingAddress === 'string' ? JSON.parse(order.billingAddress) : (order.billingAddress || {});
-            const shippingData = typeof order.shippingAddress === 'string' ? JSON.parse(order.shippingAddress) : (order.shippingAddress || {});
-            const customerEmail = billingData.email || shippingData.email;
-            if (customerEmail) {
-                await sendOrderOrderedFromSupplierEmail(order, customerEmail);
-            }
-        } catch (emailErr) {
-            console.error("Failed to send ORDERED_FROM_SUPPLIER email:", emailErr);
-        }
+        // Az 1. lépésnél (Iharos berendelés) NEM küldünk köztes e-mailt a vevőnek —
+        // csak a végleges jóváhagyáskor kap értesítést a számlával és a PannonXP nyomkövetéssel.
 
         revalidatePath(`/admin/orders/${orderId}`);
         revalidatePath('/admin/orders');

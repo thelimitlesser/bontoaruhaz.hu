@@ -63,7 +63,7 @@ export function PreApproveB2BButton({ orderId, status, b2bItems }: PreApproveB2B
                             Előzetes B2B jóváhagyás megerősítése
                         </h3>
                         <p className="text-xs text-purple-800 dark:text-purple-300 leading-relaxed">
-                            A gomb megnyomására a rendszer <strong>automatikusan beküldi a rendelést az Iharos &amp; Goller SOAP API-n</strong>, majd a státusz <strong>„Beszállítótól megrendelve”</strong> állapotra vált és a vevő értesítést kap (1–2 munkanap beérkezés). <strong>PannonXP címke és számla még NEM készül</strong> — azokat majd a csomag beérkezése után generálod!
+                            A gomb megnyomására a rendszer <strong>automatikusan beküldi a rendelést az Iharos &amp; Goller SOAP API-n</strong>, majd a státusz <strong>„Iharostól berendelve”</strong> állapotra vált (a vevőnek itt még NEM megy ki külön e-mail). <strong>PannonXP címke és számla még NEM készül</strong> — azokat majd a csomag beérkezése után generálod!
                         </p>
                     </div>
 

@@ -583,8 +583,8 @@ function calculateIharosShipping(acs, anev, weightKg, cfg) {
 }
 
 function calcSellingPrice(kiskerNetto) {
-  // Alanyi áfamentes formula: (Nettó beszerzés * 1.27 bruttó) * 1.25 (25% árrés)
-  return Math.round(kiskerNetto * 1.27 * 1.25);
+  // Alanyi áfamentes formula: (Nettó beszerzés * 1.27 bruttó) * 1.25 (25% árrés), 10 Ft-ra kerekítve
+  return Math.round((kiskerNetto * 1.27 * 1.25) / 10) * 10;
 }
 
 async function main() {
@@ -724,7 +724,7 @@ async function main() {
 
   const toCreate = [];
   const toUpdate = [];
-  let stats = { totalMainInStock: 0, excludedAcs: 0, matchedBrand: 0, matchedModel: 0, matchedPartItem: 0, universal: 0, skippedBrand: 0 };
+  let stats = { totalMainInStock: 0, excludedAcs: 0, skippedNoImage: 0, matchedBrand: 0, matchedModel: 0, matchedPartItem: 0, universal: 0, skippedBrand: 0 };
 
   for (const r of arukRows) {
     if (r.ATOR !== "F" || r.MEGSZUNT !== "F") continue;
@@ -789,6 +789,12 @@ async function main() {
     const imageUrl = imgCode && imgAcs
       ? `https://webshop.iharosauto.hu/Images/IH/ARUK/${encodeURIComponent(imgAcs)}/${encodeURIComponent(imgCode)}.JPG`
       : "";
+
+    // Kép nélküli Iharos alkatrészeket NEM importáljuk
+    if (!imageUrl) {
+      stats.skippedNoImage++;
+      continue;
+    }
 
     const existing = existingByCode.get(fullCode);
     if (existing) {

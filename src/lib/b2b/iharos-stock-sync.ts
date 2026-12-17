@@ -22,10 +22,11 @@ export interface IharosStockSyncSummary {
 
 /**
  * Alanyi áfamentes eladási ár képlet:
- * Nettó beszerzési ár × 1.27 (bruttó) × 1.25 (25% árrés), kerekítve egész Ft-ra.
+ * Nettó beszerzési ár × 1.27 (bruttó) × 1.25 (25% árrés), kerekítve 10 Ft-ra
+ * (így a Billingo 5 Ft-os utánvét kerekítése és a Pannon XP összeg mindig megegyezik).
  */
 export function calcIharosSellingPrice(kiskerNetto: number): number {
-    return Math.round(kiskerNetto * 1.27 * 1.25);
+    return Math.round((kiskerNetto * 1.27 * 1.25) / 10) * 10;
 }
 
 /**

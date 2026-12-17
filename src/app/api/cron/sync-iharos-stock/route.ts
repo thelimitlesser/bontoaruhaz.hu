@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { revalidateTag } from "next/cache";
 import { syncIharosDailyStock } from "@/lib/b2b/iharos-stock-sync";
+import { createClient } from "@/lib/supabase/server";
+import { prisma } from "@/lib/prisma";
 
 // Vercel Pro: legfeljebb 60 mp-et adunk a teljes letöltés + batch DB frissítéshez
 export const maxDuration = 60;
@@ -12,8 +14,29 @@ export async function GET(request: Request) {
         await headers();
 
         const authHeader = request.headers.get("authorization");
-        if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-            return new NextResponse("Unauthorized", { status: 401 });
+        const hasValidCronSecret = Boolean(
+            process.env.CRON_SECRET && authHeader === `Bearer ${process.env.CRON_SECRET}`
+        );
+
+        if (process.env.CRON_SECRET && !hasValidCronSecret) {
+            // Engedélyezzük a bejelentkezett admin felhasználók kézi frissítését is
+            let isAdmin = false;
+            try {
+                const supabase = await createClient();
+                const { data: { user } } = await supabase.auth.getUser();
+                if (user) {
+                    const dbUser = await prisma.user.findUnique({
+                        where: { id: user.id },
+                        select: { role: true },
+                    });
+                    isAdmin = dbUser?.role === "ADMIN";
+                }
+            } catch {
+                isAdmin = false;
+            }
+            if (!isAdmin) {
+                return new NextResponse("Unauthorized", { status: 401 });
+            }
         }
 
         const summary = await syncIharosDailyStock();
