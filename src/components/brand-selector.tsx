@@ -49,14 +49,22 @@ export function BrandSelector({ brands }: BrandSelectorProps) {
                                 className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-out bg-gradient-to-r from-transparent via-white/25 to-transparent skew-x-12 z-10 pointer-events-none"
                             />
 
-                            {/* Icon / Logo Container - Fixed Scaling */}
-                            <div className="relative z-10 w-10 h-10 sm:w-14 sm:h-14 flex items-center justify-center p-1 sm:p-1.5 transition-transform duration-500 ease-out group-hover:scale-110">
+                            {/* Icon / Logo Container - Fixed Height, Wider for Horizontal Logos */}
+                            <div
+                                className={`relative z-10 h-10 sm:h-14 flex items-center justify-center p-1 sm:p-1.5 transition-transform duration-500 ease-out group-hover:scale-110 ${
+                                    brand.id === "chrysler"
+                                        ? "w-16 sm:w-24"
+                                        : brand.id === "byd"
+                                            ? "w-14 sm:w-20"
+                                            : "w-10 sm:w-14"
+                                }`}
+                            >
                                 <Image
                                     src={brand.logo}
                                     alt={`${brand.name} logo - Bontott ${brand.name} alkatrészek`}
                                     fill
                                     className={`object-contain transition-all duration-300 opacity-90 group-hover:opacity-100 ${brand.logo.endsWith('.png') ? "mix-blend-multiply" : "brightness-0 group-hover:invert"}`}
-                                    sizes="(max-width: 640px) 48px, 80px"
+                                    sizes="(max-width: 640px) 64px, 96px"
                                 />
                             </div>
 

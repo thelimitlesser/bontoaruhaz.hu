@@ -46,7 +46,7 @@ export async function getBrandsAction() {
                 return []; 
             }
         },
-        ['getBrandsAction-cache-v4'],
+        ['getBrandsAction-cache-v5'],
         { revalidate: 3600, tags: ['vehicle-brands'] }
     )();
 }
