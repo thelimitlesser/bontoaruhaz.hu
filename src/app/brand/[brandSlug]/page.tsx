@@ -1,7 +1,7 @@
 export const revalidate = 3600;
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/prisma";
+import { getBrandBySlugAction, getModelsByBrandAction } from "@/app/actions/vehicle";
 import { Navbar } from "@/components/navbar";
 import { BrandModelsList } from "@/components/brand/brand-models-list";
 import { Metadata } from "next";
@@ -10,9 +10,7 @@ import Image from "next/image";
 export async function generateMetadata({ params }: { params: Promise<{ brandSlug: string }> }): Promise<Metadata> {
     try {
         const { brandSlug } = await params;
-        const brand = await prisma.vehicleBrand.findUnique({
-            where: { slug: brandSlug }
-        });
+        const brand = await getBrandBySlugAction(brandSlug);
         
         if (!brand) return { title: "Márka nem található" };
 
@@ -38,39 +36,13 @@ export default async function BrandPage({ params }: { params: Promise<{ brandSlu
     try {
         const { brandSlug } = await params;
 
-        const brand = await prisma.vehicleBrand.findUnique({
-            where: { slug: brandSlug }
-        });
+        const brand = await getBrandBySlugAction(brandSlug);
 
         if (!brand) {
             notFound();
         }
 
-        const models = await prisma.vehicleModel.findMany({
-            where: {
-                brandId: brand.id,
-                OR: [
-                    {
-                        Part: {
-                            some: { stock: { gt: 0 } }
-                        }
-                    },
-                    {
-                        PartCompatibility: {
-                            some: {
-                                part: { stock: { gt: 0 } }
-                            }
-                        }
-                    }
-                ]
-            },
-            select: { 
-                id: true, 
-                name: true, 
-                slug: true,
-                series: true 
-            }
-        });
+        const models = await getModelsByBrandAction(brand.id);
 
         return renderBrandPage(brand, models);
     } catch (error) {

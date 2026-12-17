@@ -1,8 +1,7 @@
 export const revalidate = 3600;
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/prisma";
-import { getActiveCategoriesForModelAction } from "@/app/actions/vehicle";
+import { getActiveCategoriesForModelAction, getBrandAndModelBySlugAction } from "@/app/actions/vehicle";
 import { ArrowRight, Search, PlusCircle } from "lucide-react";
 import { getCategoryIcon } from "@/utils/icon-mapping";
 import { Navbar } from "@/components/navbar";
@@ -10,8 +9,7 @@ import { Metadata } from "next";
 
 export async function generateMetadata({ params }: { params: Promise<{ brandSlug: string; modelSlug: string }> }): Promise<Metadata> {
     const { brandSlug, modelSlug } = await params;
-    const brand = await prisma.vehicleBrand.findUnique({ where: { slug: brandSlug } });
-    const model = await prisma.vehicleModel.findFirst({ where: { slug: modelSlug, brandId: brand?.id } });
+    const { brand, model } = await getBrandAndModelBySlugAction(brandSlug, modelSlug);
 
     if (!brand || !model) return { title: "Modell nem található" };
 
@@ -32,8 +30,7 @@ export async function generateMetadata({ params }: { params: Promise<{ brandSlug
 export default async function ModelCategoryPage({ params }: { params: Promise<{ brandSlug: string; modelSlug: string }> }) {
     const { brandSlug, modelSlug } = await params;
 
-    const brand = await prisma.vehicleBrand.findUnique({ where: { slug: brandSlug } });
-    const model = await prisma.vehicleModel.findFirst({ where: { slug: modelSlug, brandId: brand?.id } });
+    const { brand, model } = await getBrandAndModelBySlugAction(brandSlug, modelSlug);
 
     if (!brand || !model) {
         notFound();

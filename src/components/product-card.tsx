@@ -124,30 +124,13 @@ export function ProductCard({
                 </div>
 
                 {/* Image Container (4:3 aspect ratio) */}
-                <div className="relative w-full aspect-[4/3] overflow-hidden bg-zinc-100 dark:bg-zinc-900 group border-b-2 border-gray-200">
-                    {!isLoaded && (
-                        <div className="absolute inset-0 bg-muted/20 animate-pulse z-10" />
-                    )}
-                    
-                    {/* Blurred Background Layer */}
-                    <div className="absolute inset-0 overflow-hidden">
-                        <Image
-                            src={imgSrc}
-                            alt=""
-                            fill
-                            className={clsx(
-                                "object-cover blur-xl scale-110 opacity-60 transition-opacity duration-500",
-                                isLoaded ? "opacity-60" : "opacity-0"
-                            )}
-                        />
-                        <div className="absolute inset-0 bg-white/30 dark:bg-black/30 backdrop-blur-sm" />
-                    </div>
-
-                    {/* Foreground Sharp Image */}
+                <div className="relative w-full aspect-[4/3] overflow-hidden bg-gradient-to-b from-zinc-50 to-zinc-100/90 dark:bg-zinc-900 group border-b-2 border-gray-200">
+                    {/* Foreground Sharp Image (single optimized image — no duplicate blurred img) */}
                     <Image
                         src={imgSrc}
                         alt={product.name}
                         fill
+                        decoding="async"
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                         onLoad={() => setIsLoaded(true)}
                         onError={() => {
@@ -156,10 +139,7 @@ export function ProductCard({
                             }
                             setIsLoaded(true);
                         }}
-                        className={clsx(
-                            "object-contain z-10 transition-transform duration-700 ease-out group-hover:scale-105 drop-shadow-xl",
-                            isLoaded ? "opacity-100" : "opacity-0"
-                        )} 
+                        className="object-contain z-10 transition-transform duration-500 ease-out group-hover:scale-105"
                     />
                     
                     {/* Dark gradient overlay on hover */}

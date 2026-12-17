@@ -311,6 +311,40 @@ export async function getActivePartItemsForModelAction(brandId: string, modelId:
     )();
 }
 
+export async function getBrandBySlugAction(brandSlug: string) {
+    if (!brandSlug) return null;
+    return unstable_cache(
+        async () => {
+            return prisma.vehicleBrand.findUnique({
+                where: { slug: brandSlug },
+                select: { id: true, name: true, slug: true, logo: true }
+            });
+        },
+        [`brand-by-slug-v1-${brandSlug}`],
+        { revalidate: 3600, tags: ['vehicle-brands'] }
+    )();
+}
+
+export async function getBrandAndModelBySlugAction(brandSlug: string, modelSlug: string) {
+    if (!brandSlug || !modelSlug) return { brand: null, model: null };
+    return unstable_cache(
+        async () => {
+            const brand = await prisma.vehicleBrand.findUnique({
+                where: { slug: brandSlug },
+                select: { id: true, name: true, slug: true, logo: true }
+            });
+            if (!brand) return { brand: null, model: null };
+            const model = await prisma.vehicleModel.findFirst({
+                where: { slug: modelSlug, brandId: brand.id },
+                select: { id: true, name: true, slug: true, series: true, brandId: true }
+            });
+            return { brand, model };
+        },
+        [`brand-model-by-slug-v1-${brandSlug}-${modelSlug}`],
+        { revalidate: 3600, tags: ['vehicle-brands', `vehicle-models-${brandSlug}`] }
+    )();
+}
+
 export async function getVehicleSelectorDataAction() {
     try {
         const brands = await getBrandsAction();

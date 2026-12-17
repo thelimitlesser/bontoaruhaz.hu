@@ -120,6 +120,12 @@ export default function RootLayout({
 
   return (
     <html lang="hu" suppressHydrationWarning>
+      <head>
+        <link rel="preconnect" href="https://webshop.iharosauto.hu" />
+        <link rel="dns-prefetch" href="https://webshop.iharosauto.hu" />
+        <link rel="preconnect" href="https://eamgtafjsbdfvsjiezdo.supabase.co" />
+        <link rel="dns-prefetch" href="https://eamgtafjsbdfvsjiezdo.supabase.co" />
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased flex flex-col min-h-screen`}
         suppressHydrationWarning
