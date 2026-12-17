@@ -763,7 +763,10 @@ async function main() {
     const subcategoryId = itemMatch?.subcategoryId || cfg.subcategoryId;
     if (partItemId) stats.matchedPartItem++;
     const sellingPrice = calcSellingPrice(stockInfo.kisker);
-    const weight = parseFloat(r.SULY) > 0 ? Math.round(parseFloat(r.SULY) * 100) / 100 : 1.0;
+    // 1500 Ft alatti filléres tételeket (pl. műanyag patentek) nem importáljuk
+    if (sellingPrice < 1500) continue;
+    const rawWeight = parseFloat(r.SULY);
+    const weight = rawWeight > 0 ? Math.max(0.1, Math.round(rawWeight * 100) / 100) : 1.0;
     const shippingSpec = calculateIharosShipping(r.ACS, r.ANEV, weight, cfg);
 
     const yearSuffix = tinfo.yearFrom && tinfo.yearTo
