@@ -29,29 +29,23 @@ export function BrandSelector({ brands }: BrandSelectorProps) {
                         <Link
                             key={brand.id}
                             href={`/brand/${brand.slug}`}
-                            className="group relative overflow-hidden flex flex-col items-center justify-center gap-2.5 sm:gap-3.5 p-3.5 sm:p-5 rounded-2xl bg-white/95 border border-orange-400/45 shadow-[0_4px_14px_-4px_rgba(249,115,22,0.12)] hover:border-orange-500 hover:shadow-[0_16px_32px_-8px_rgba(249,115,22,0.48)] transition-[transform,box-shadow,border-color] duration-300 ease-out hover:-translate-y-1.5 active:scale-95"
+                            className="group relative overflow-hidden [contain:layout_paint] flex flex-col items-center justify-center gap-2.5 sm:gap-3.5 p-3.5 sm:p-5 rounded-2xl bg-white/95 border border-orange-400/45 shadow-[0_4px_14px_-4px_rgba(249,115,22,0.12)] hover:border-orange-500 transition-transform duration-250 ease-out hover:-translate-y-1 active:scale-95"
                         >
-                            {/* Top Orange Notch Accent (matching reference style) */}
+                            {/* Top Orange Notch Accent */}
                             <span
                                 aria-hidden="true"
-                                className="absolute top-0 left-1/2 -translate-x-1/2 w-10 sm:w-12 h-1.5 rounded-b-full bg-gradient-to-r from-orange-400 via-orange-500 to-orange-600 transition-all duration-500 group-hover:w-20 group-hover:opacity-0 z-20"
+                                className="absolute top-0 left-1/2 -translate-x-1/2 w-10 sm:w-12 h-1.5 rounded-b-full bg-gradient-to-r from-orange-400 via-orange-500 to-orange-600 transition-opacity duration-200 group-hover:opacity-0 z-20 pointer-events-none"
                             />
 
-                            {/* Liquid Radial Color-Fill Animation from Top Notch */}
+                            {/* 100% GPU-Composited Radial Orange Fill from Top Notch (zero clip-path CPU repaint!) */}
                             <span
                                 aria-hidden="true"
-                                className="absolute inset-0 bg-gradient-to-br from-orange-400 via-orange-500 to-orange-600 [clip-path:circle(0%_at_50%_0%)] group-hover:[clip-path:circle(155%_at_50%_0%)] transition-[clip-path] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] z-0"
-                            />
-
-                            {/* Subtle Diagonal Light Sheen on Hover */}
-                            <span
-                                aria-hidden="true"
-                                className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-out bg-gradient-to-r from-transparent via-white/25 to-transparent skew-x-12 z-10 pointer-events-none"
+                                className="absolute top-0 left-1/2 w-[240%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-to-br from-orange-400 via-orange-500 to-orange-600 scale-0 group-hover:scale-100 transition-transform duration-300 ease-out will-change-transform z-0 pointer-events-none"
                             />
 
                             {/* Icon / Logo Container - Fixed Height, Wider for Horizontal Logos */}
                             <div
-                                className={`relative z-10 h-10 sm:h-14 flex items-center justify-center p-1 sm:p-1.5 transition-transform duration-500 ease-out group-hover:scale-110 ${
+                                className={`relative z-10 h-10 sm:h-14 flex items-center justify-center p-1 sm:p-1.5 transition-transform duration-250 ease-out group-hover:scale-110 ${
                                     brand.id === "chrysler"
                                         ? "w-16 sm:w-24"
                                         : brand.id === "byd"
@@ -65,13 +59,13 @@ export function BrandSelector({ brands }: BrandSelectorProps) {
                                     fill
                                     loading="eager"
                                     decoding="sync"
-                                    className={`object-contain transition-all duration-300 opacity-90 group-hover:opacity-100 ${brand.logo.endsWith('.png') ? "mix-blend-multiply" : "brightness-0 group-hover:invert"}`}
+                                    className={`object-contain opacity-90 group-hover:opacity-100 ${brand.logo.endsWith('.png') ? "mix-blend-multiply" : "brightness-0 group-hover:invert"}`}
                                     sizes="(max-width: 640px) 64px, 96px"
                                 />
                             </div>
 
                             {/* Name */}
-                            <span className="relative z-10 text-[10px] sm:text-[13px] font-black text-gray-900 group-hover:text-white uppercase tracking-tight sm:tracking-wide whitespace-nowrap transition-colors duration-300">
+                            <span className="relative z-10 text-[10px] sm:text-[13px] font-black text-gray-900 group-hover:text-white uppercase tracking-tight sm:tracking-wide whitespace-nowrap transition-colors duration-200">
                                 {brand.name}
                             </span>
                         </Link>

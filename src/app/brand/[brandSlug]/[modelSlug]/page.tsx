@@ -104,18 +104,18 @@ export default async function ModelCategoryPage({ params }: { params: Promise<{ 
                             <Link
                                 key={cat.id}
                                 href={`/brand/${brand.slug}/${model.slug}/${cat.slug}`}
-                                className="group relative overflow-hidden bg-white/95 border border-orange-400/45 hover:border-orange-500 rounded-2xl p-5 md:px-6 md:py-5 shadow-[0_4px_14px_-4px_rgba(249,115,22,0.12)] hover:shadow-[0_16px_32px_-8px_rgba(249,115,22,0.48)] transition-[transform,box-shadow,border-color] duration-300 ease-out hover:-translate-y-1.5 active:scale-95"
+                                className="group relative overflow-hidden [contain:layout_paint] bg-white/95 border border-orange-400/45 hover:border-orange-500 rounded-2xl p-5 md:px-6 md:py-5 shadow-[0_4px_14px_-4px_rgba(249,115,22,0.12)] transition-transform duration-250 ease-out hover:-translate-y-1 active:scale-95"
                             >
                                 {/* Top Orange Notch Accent */}
                                 <span
                                     aria-hidden="true"
-                                    className="absolute top-0 left-1/2 -translate-x-1/2 w-14 h-1.5 rounded-b-full bg-gradient-to-r from-orange-400 via-orange-500 to-orange-600 transition-all duration-500 group-hover:w-24 group-hover:opacity-0 z-20"
+                                    className="absolute top-0 left-1/2 -translate-x-1/2 w-14 h-1.5 rounded-b-full bg-gradient-to-r from-orange-400 via-orange-500 to-orange-600 transition-opacity duration-200 group-hover:opacity-0 z-20 pointer-events-none"
                                 />
 
-                                {/* Liquid Radial Color-Fill Animation from Top Notch */}
+                                {/* 100% GPU-Composited Radial Orange Fill from Top Notch */}
                                 <span
                                     aria-hidden="true"
-                                    className="absolute inset-0 bg-gradient-to-br from-orange-400 via-orange-500 to-orange-600 [clip-path:circle(0%_at_50%_0%)] group-hover:[clip-path:circle(165%_at_50%_0%)] transition-[clip-path] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] z-0"
+                                    className="absolute top-0 left-1/2 w-[240%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-to-br from-orange-400 via-orange-500 to-orange-600 scale-0 group-hover:scale-100 transition-transform duration-300 ease-out will-change-transform z-0 pointer-events-none"
                                 />
 
                                 {/* Subtle Diagonal Light Sheen on Hover */}
