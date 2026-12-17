@@ -3,11 +3,11 @@ import { ArrowRight, Search } from "lucide-react";
 import { VehicleSelector } from "@/components/vehicle-selector";
 import { HeroBackground } from "@/components/hero-background";
 import { BrandSelector } from "@/components/brand-selector";
-import { getVehicleSelectorDataAction, getActivePartOptionsAction } from "@/app/actions/vehicle";
+import { getVehicleSelectorDataAction } from "@/app/actions/vehicle";
 
 export default async function Home() {
   const { brands: activeBrands, modelsMap } = await getVehicleSelectorDataAction();
-  const initialPartOptions = await getActivePartOptionsAction();
+  const initialPartOptions: any[] = [];
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen px-2 sm:p-20 font-[family-name:var(--font-geist-sans)] overflow-x-hidden w-full">

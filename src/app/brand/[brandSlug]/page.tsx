@@ -2,7 +2,6 @@ export const revalidate = 3600;
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getBrandBySlugAction, getModelsByBrandAction } from "@/app/actions/vehicle";
-import { Navbar } from "@/components/navbar";
 import { BrandModelsList } from "@/components/brand/brand-models-list";
 import { Metadata } from "next";
 import Image from "next/image";
@@ -84,7 +83,6 @@ function renderBrandPage(brand: any, models: any[]) {
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
             />
-            <Navbar />
 
             <main className="pt-32 pb-20 px-4 md:px-8 max-w-7xl mx-auto">
                 <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600 mb-4 font-bold uppercase tracking-wide">

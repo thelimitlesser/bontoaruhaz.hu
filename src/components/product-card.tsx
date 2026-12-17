@@ -108,7 +108,7 @@ export function ProductCard({
 
     return (
         <Link href={productUrl} className="block h-full group active:scale-[0.98] transition-transform">
-            <div className="glass-card p-0 pb-4 relative overflow-hidden flex flex-col h-full transition-transform duration-300 group-hover:-translate-y-1 bg-background/40 backdrop-blur-md border-2 border-gray-300 hover:border-[var(--color-primary)] hover:shadow-lg hover:shadow-[0_0_20px_rgba(219,81,60,0.15)] rounded-3xl">
+            <div className="glass-card p-0 pb-4 relative overflow-hidden flex flex-col h-full transition-[transform,box-shadow,border-color] duration-300 group-hover:-translate-y-1 bg-white/95 border-2 border-gray-300 hover:border-[var(--color-primary)] hover:shadow-lg hover:shadow-[0_0_20px_rgba(219,81,60,0.15)] rounded-3xl">
                 {/* Badge Container */}
                 <div className="absolute top-3 left-3 z-30 flex flex-wrap items-center gap-1.5">
                     {((product?.condition || "").toString().toUpperCase() === "NEW" || (product?.condition || "").toString().toUpperCase() === "ÚJ") && (

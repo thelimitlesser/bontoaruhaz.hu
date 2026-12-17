@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { getActiveCategoriesForModelAction, getBrandAndModelBySlugAction } from "@/app/actions/vehicle";
 import { ArrowRight, Search, PlusCircle } from "lucide-react";
 import { getCategoryIcon } from "@/utils/icon-mapping";
-import { Navbar } from "@/components/navbar";
 import { Metadata } from "next";
 
 export async function generateMetadata({ params }: { params: Promise<{ brandSlug: string; modelSlug: string }> }): Promise<Metadata> {
@@ -67,7 +66,6 @@ export default async function ModelCategoryPage({ params }: { params: Promise<{ 
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
             />
-            <Navbar />
 
             <main className="pt-32 pb-20 px-4 md:px-8 max-w-7xl mx-auto">
 
@@ -101,7 +99,7 @@ export default async function ModelCategoryPage({ params }: { params: Promise<{ 
                             <Link
                                 key={cat.id}
                                 href={`/brand/${brand.slug}/${model.slug}/${cat.slug}`}
-                                className="group relative overflow-hidden bg-white/90 backdrop-blur-sm border border-orange-400/45 hover:border-orange-500 rounded-2xl p-5 md:px-6 md:py-5 shadow-[0_4px_14px_-4px_rgba(249,115,22,0.12)] hover:shadow-[0_16px_32px_-8px_rgba(249,115,22,0.48)] transition-all duration-500 ease-out hover:-translate-y-1.5 active:scale-95"
+                                className="group relative overflow-hidden bg-white/95 border border-orange-400/45 hover:border-orange-500 rounded-2xl p-5 md:px-6 md:py-5 shadow-[0_4px_14px_-4px_rgba(249,115,22,0.12)] hover:shadow-[0_16px_32px_-8px_rgba(249,115,22,0.48)] transition-[transform,box-shadow,border-color] duration-300 ease-out hover:-translate-y-1.5 active:scale-95"
                             >
                                 {/* Top Orange Notch Accent */}
                                 <span
