@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getProductUrl } from '@/utils/slug';
-import { IHAROS_PARTNER_ID } from '@/lib/b2b';
+import { IHAROS_PARTNER_ID, isIharosStorefrontEnabled } from '@/lib/b2b';
 
 export const revalidate = 3600; // Cache feed for 1 hour
 
@@ -45,7 +45,7 @@ export async function GET() {
         });
 
         const remaining = Math.max(0, 5000 - ownParts.length);
-        const b2bParts = remaining > 0 ? await prisma.part.findMany({
+        const b2bParts = (remaining > 0 && isIharosStorefrontEnabled()) ? await prisma.part.findMany({
             where: {
                 stock: { gt: 0 },
                 partnerId: IHAROS_PARTNER_ID,

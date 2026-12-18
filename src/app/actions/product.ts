@@ -13,6 +13,7 @@ function revalidate(tag: string) {
     }
 }
 import { getActiveSubcategoriesForModelAction, getActivePartItemsForModelAction } from "@/app/actions/vehicle";
+import { getStorefrontPartFilter, isIharosStorefrontEnabled, IHAROS_PARTNER_ID } from "@/lib/b2b";
 import { createClient } from "@/lib/supabase/server";
 import sharp from "sharp";
 import path from "path";
@@ -514,6 +515,7 @@ export async function getSearchProducts(params: {
         }
 
         where.stock = { gt: 0 };
+        Object.assign(where, getStorefrontPartFilter());
 
         let orderBy: any = { createdAt: 'desc' };
         if (sortBy === 'price_asc') orderBy = { priceGross: 'asc' };
@@ -587,7 +589,7 @@ export async function getSearchProducts(params: {
             }
         };
         },
-        ["product-search-v3", JSON.stringify(params)],
+        [`product-search-v4-${isIharosStorefrontEnabled() ? "b2b1" : "b2b0"}`, JSON.stringify(params)],
         { revalidate: 300, tags: ["products"] }
     )(params);
 }
@@ -788,6 +790,7 @@ export async function getRelatedProducts(
                     where: {
                         id: { not: currentProductId },
                         stock: { gt: 0 },
+                        ...getStorefrontPartFilter(),
                         OR: [
                             // 1. Same primary brand/model
                             {
@@ -894,7 +897,7 @@ export async function getRelatedProducts(
                 return [];
             }
         },
-        ["related-products-v2", currentProductId, contextBrandId || "", contextModelId || ""], // Include context in cache key
+        [`related-products-v3-${isIharosStorefrontEnabled() ? "b2b1" : "b2b0"}`, currentProductId, contextBrandId || "", contextModelId || ""], // Include context in cache key
         { revalidate: 3600, tags: ["products"] }
     )(currentProductId, modelId, brandId, take, contextBrandId, contextModelId);
 }
@@ -925,7 +928,7 @@ export async function getPartSuggestionsAction(query: string) {
                 };
 
                 const parts = await prisma.part.findMany({
-                    where,
+                    where: { ...where, ...getStorefrontPartFilter() },
                     select: {
                         id: true,
                         name: true,
@@ -950,7 +953,7 @@ export async function getPartSuggestionsAction(query: string) {
                 return [];
             }
         },
-        ["part-suggestions", query],
+        [`part-suggestions-v2-${isIharosStorefrontEnabled() ? "b2b1" : "b2b0"}`, query],
         { revalidate: 600, tags: ["products"] }
     )(query);
 }
@@ -968,6 +971,7 @@ export async function getDirectMatchAction(query: string) {
                 const strictMatch = await prisma.part.findFirst({
                     where: {
                         stock: { gt: 0 },
+                        ...getStorefrontPartFilter(),
                         OR: [
                             { sku: { equals: cleanQuery, mode: 'insensitive' } },
                             { productCode: { equals: cleanQuery, mode: 'insensitive' } }
@@ -985,6 +989,7 @@ export async function getDirectMatchAction(query: string) {
                 const candidateParts = await prisma.part.findMany({
                     where: {
                         stock: { gt: 0 },
+                        ...getStorefrontPartFilter(),
                         OR: [
                             { sku: { contains: simplifiedQuery, mode: 'insensitive' } },
                             { productCode: { contains: simplifiedQuery, mode: 'insensitive' } }
@@ -1007,7 +1012,7 @@ export async function getDirectMatchAction(query: string) {
                 return null;
             }
         },
-        ["direct-match", query],
+        [`direct-match-v2-${isIharosStorefrontEnabled() ? "b2b1" : "b2b0"}`, query],
         { revalidate: 3600, tags: ["search"] }
     )(query);
 }
@@ -1057,7 +1062,7 @@ export const getProductMetadataAction = cache(async (idOrSku: string) => {
                 });
             }
 
-            if (!dbPart) return null;
+            if (!dbPart || (!isIharosStorefrontEnabled() && dbPart.partnerId === IHAROS_PARTNER_ID)) return null;
 
             return {
                 dbPart: {
@@ -1073,7 +1078,7 @@ export const getProductMetadataAction = cache(async (idOrSku: string) => {
                 modelName: dbPart.VehicleModel?.name || "",
             };
         },
-        ["prod-meta-v5", idOrSku],
+        [`prod-meta-v6-${isIharosStorefrontEnabled() ? "b2b1" : "b2b0"}`, idOrSku],
         { revalidate: 86400, tags: ["products"] }
     )(idOrSku);
 });
@@ -1118,7 +1123,7 @@ export const getProductPageDataAction = cache(async (idOrSku: string) => {
                 });
             }
 
-            if (!dbPart) return null;
+            if (!dbPart || (!isIharosStorefrontEnabled() && dbPart.partnerId === IHAROS_PARTNER_ID)) return null;
 
             return {
                 dbPart,
@@ -1129,7 +1134,7 @@ export const getProductPageDataAction = cache(async (idOrSku: string) => {
                 partItemObj: dbPart.PartItem
             };
         },
-        ["product-page-data-v3", idOrSku],
+        [`product-page-data-v4-${isIharosStorefrontEnabled() ? "b2b1" : "b2b0"}`, idOrSku],
         { revalidate: 86400, tags: ["products"] }
     )(idOrSku);
 });
@@ -1218,7 +1223,7 @@ export async function getCategoryPageDataAction(params: {
                 perPage
             };
         },
-        ["category-page-data-v5", JSON.stringify(params)],
+        [`category-page-data-v6-${isIharosStorefrontEnabled() ? "b2b1" : "b2b0"}`, JSON.stringify(params)],
         { revalidate: 3600, tags: ["automotive", "parts", "categories", "products"] }
     )(params);
 }

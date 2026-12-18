@@ -2,6 +2,11 @@
 
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { getStorefrontPartFilter, isIharosStorefrontEnabled } from "@/lib/b2b";
+
+function getB2BCacheSuffix() {
+    return isIharosStorefrontEnabled() ? "b2b1" : "b2b0";
+}
 
 export async function getBrandsAction() {
     return unstable_cache(
@@ -10,15 +15,16 @@ export async function getBrandsAction() {
                 // To avoid slow Postgres Seq Scans from OR + relation SOME queries,
                 // we break it down into direct index scans and combine in JS.
                 
+                const partFilter = getStorefrontPartFilter();
                 // 1 & 2. Parallel index scans for active brand IDs
                 const [directBrands, compatBrands] = await Promise.all([
                     prisma.part.findMany({
-                        where: { stock: { gt: 0 }, brandId: { not: null }, modelId: { not: null } },
+                        where: { stock: { gt: 0 }, brandId: { not: null }, modelId: { not: null }, ...partFilter },
                         distinct: ['brandId'],
                         select: { brandId: true }
                     }),
                     prisma.partCompatibility.findMany({
-                        where: { part: { stock: { gt: 0 } } },
+                        where: { part: { stock: { gt: 0 }, ...partFilter } },
                         distinct: ['brandId'],
                         select: { brandId: true }
                     })
@@ -46,7 +52,7 @@ export async function getBrandsAction() {
                 return []; 
             }
         },
-        ['getBrandsAction-cache-v6'],
+        [`getBrandsAction-cache-v7-${getB2BCacheSuffix()}`],
         { revalidate: 3600, tags: ['vehicle-brands', 'parts'] }
     )();
 }
@@ -57,15 +63,16 @@ export async function getModelsByBrandAction(brandId: string) {
     return unstable_cache(
         async () => {
             try {
+                const partFilter = getStorefrontPartFilter();
                 // 1 & 2. Parallel index scans for active models of this brand
                 const [directModels, compatModels] = await Promise.all([
                     prisma.part.findMany({
-                        where: { brandId: brandId, stock: { gt: 0 }, modelId: { not: null } },
+                        where: { brandId: brandId, stock: { gt: 0 }, modelId: { not: null }, ...partFilter },
                         distinct: ['modelId'],
                         select: { modelId: true }
                     }),
                     prisma.partCompatibility.findMany({
-                        where: { brandId: brandId, part: { stock: { gt: 0 } } },
+                        where: { brandId: brandId, part: { stock: { gt: 0 }, ...partFilter } },
                         distinct: ['modelId'],
                         select: { modelId: true }
                     })
@@ -97,7 +104,7 @@ export async function getModelsByBrandAction(brandId: string) {
                 return [];
             }
         },
-        [`getModelsByBrandAction-cache-v3-${brandId}`],
+        [`getModelsByBrandAction-cache-v4-${getB2BCacheSuffix()}-${brandId}`],
         { revalidate: 3600, tags: [`vehicle-models-${brandId}`, 'parts'] }
     )();
 }
@@ -108,6 +115,7 @@ export async function getActivePartOptionsAction(brandId?: string, modelId?: str
             try {
                 let parts: { partItemId: string | null }[] = [];
                 
+                const partFilter = getStorefrontPartFilter();
                 if (brandId || modelId) {
                     const [directParts, compatParts] = await Promise.all([
                         prisma.part.findMany({
@@ -115,7 +123,8 @@ export async function getActivePartOptionsAction(brandId?: string, modelId?: str
                                 stock: { gt: 0 },
                                 partItemId: { not: null },
                                 brandId: brandId || undefined,
-                                modelId: modelId || undefined
+                                modelId: modelId || undefined,
+                                ...partFilter
                             },
                             distinct: ['partItemId'],
                             select: { partItemId: true }
@@ -124,7 +133,7 @@ export async function getActivePartOptionsAction(brandId?: string, modelId?: str
                             where: {
                                 brandId: brandId || undefined,
                                 modelId: modelId || undefined,
-                                part: { stock: { gt: 0 }, partItemId: { not: null } }
+                                part: { stock: { gt: 0 }, partItemId: { not: null }, ...partFilter }
                             },
                             select: { part: { select: { partItemId: true } } }
                         })
@@ -136,7 +145,7 @@ export async function getActivePartOptionsAction(brandId?: string, modelId?: str
                     ];
                 } else {
                     parts = await prisma.part.findMany({
-                        where: { stock: { gt: 0 }, partItemId: { not: null } },
+                        where: { stock: { gt: 0 }, partItemId: { not: null }, ...partFilter },
                         distinct: ['partItemId'],
                         select: { partItemId: true }
                     });
@@ -184,7 +193,7 @@ export async function getActivePartOptionsAction(brandId?: string, modelId?: str
                 return [];
             }
         },
-        [`getActivePartOptionsAction-cache-v3-${brandId || 'all'}-${modelId || 'all'}`],
+        [`getActivePartOptionsAction-cache-v4-${getB2BCacheSuffix()}-${brandId || 'all'}-${modelId || 'all'}`],
         { revalidate: 3600, tags: ['vehicle-part-options', 'parts'] }
     )();
 }
@@ -193,18 +202,19 @@ export async function getActiveCategoriesForModelAction(brandId: string, modelId
     return unstable_cache(
         async () => {
             try {
+                const partFilter = getStorefrontPartFilter();
                 const [allCategories, directCategories, compatCategories] = await Promise.all([
                     prisma.partCategory.findMany({
                         orderBy: { name: 'asc' },
                         select: { id: true, name: true, slug: true, iconName: true }
                     }),
                     prisma.part.findMany({
-                        where: { stock: { gt: 0 }, brandId, modelId, categoryId: { not: null } },
+                        where: { stock: { gt: 0 }, brandId, modelId, categoryId: { not: null }, ...partFilter },
                         distinct: ['categoryId'],
                         select: { categoryId: true }
                     }),
                     prisma.partCompatibility.findMany({
-                        where: { brandId, modelId, part: { stock: { gt: 0 }, categoryId: { not: null } } },
+                        where: { brandId, modelId, part: { stock: { gt: 0 }, categoryId: { not: null }, ...partFilter } },
                         select: { part: { select: { categoryId: true } } }
                     })
                 ]);
@@ -226,7 +236,7 @@ export async function getActiveCategoriesForModelAction(brandId: string, modelId
                 return [];
             }
         },
-        [`getActiveCategoriesForModelAction-cache-v3-${brandId}-${modelId}`],
+        [`getActiveCategoriesForModelAction-cache-v4-${getB2BCacheSuffix()}-${brandId}-${modelId}`],
         { revalidate: 3600, tags: [`vehicle-categories-${brandId}-${modelId}`, 'parts'] }
     )();
 }
@@ -235,14 +245,15 @@ export async function getActiveSubcategoriesForModelAction(brandId: string, mode
     return unstable_cache(
         async () => {
             try {
+                const partFilter = getStorefrontPartFilter();
                 const [directSubcats, compatSubcats] = await Promise.all([
                     prisma.part.findMany({
-                        where: { stock: { gt: 0 }, brandId, modelId, categoryId, subcategoryId: { not: null } },
+                        where: { stock: { gt: 0 }, brandId, modelId, categoryId, subcategoryId: { not: null }, ...partFilter },
                         distinct: ['subcategoryId'],
                         select: { subcategoryId: true }
                     }),
                     prisma.partCompatibility.findMany({
-                        where: { brandId, modelId, part: { stock: { gt: 0 }, categoryId, subcategoryId: { not: null } } },
+                        where: { brandId, modelId, part: { stock: { gt: 0 }, categoryId, subcategoryId: { not: null }, ...partFilter } },
                         select: { part: { select: { subcategoryId: true } } }
                     })
                 ]);
@@ -266,7 +277,7 @@ export async function getActiveSubcategoriesForModelAction(brandId: string, mode
                 return [];
             }
         },
-        [`getActiveSubcategoriesForModelAction-cache-v3-${brandId}-${modelId}-${categoryId}`],
+        [`getActiveSubcategoriesForModelAction-cache-v4-${getB2BCacheSuffix()}-${brandId}-${modelId}-${categoryId}`],
         { revalidate: 3600, tags: [`vehicle-subcategories-${brandId}-${modelId}-${categoryId}`, 'parts'] }
     )();
 }
@@ -275,14 +286,15 @@ export async function getActivePartItemsForModelAction(brandId: string, modelId:
     return unstable_cache(
         async () => {
             try {
+                const partFilter = getStorefrontPartFilter();
                 const [directItems, compatItems] = await Promise.all([
                     prisma.part.findMany({
-                        where: { stock: { gt: 0 }, brandId, modelId, subcategoryId, partItemId: { not: null } },
+                        where: { stock: { gt: 0 }, brandId, modelId, subcategoryId, partItemId: { not: null }, ...partFilter },
                         distinct: ['partItemId'],
                         select: { partItemId: true }
                     }),
                     prisma.partCompatibility.findMany({
-                        where: { brandId, modelId, part: { stock: { gt: 0 }, subcategoryId, partItemId: { not: null } } },
+                        where: { brandId, modelId, part: { stock: { gt: 0 }, subcategoryId, partItemId: { not: null }, ...partFilter } },
                         select: { part: { select: { partItemId: true } } }
                     })
                 ]);
@@ -306,7 +318,7 @@ export async function getActivePartItemsForModelAction(brandId: string, modelId:
                 return [];
             }
         },
-        [`getActivePartItemsForModelAction-cache-v3-${brandId}-${modelId}-${subcategoryId}`],
+        [`getActivePartItemsForModelAction-cache-v4-${getB2BCacheSuffix()}-${brandId}-${modelId}-${subcategoryId}`],
         { revalidate: 3600, tags: [`vehicle-partitems-${brandId}-${modelId}-${subcategoryId}`, 'parts'] }
     )();
 }

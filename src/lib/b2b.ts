@@ -8,6 +8,22 @@
 
 export const IHAROS_PARTNER_ID = "cc487120-a18a-472b-9fd0-f21a5631da2a";
 
+/**
+ * Eldönti, hogy az Iharos & Goller B2B termékek megjelenjenek-e a publikus webshopban.
+ * - Helyi dev szerveren (NODE_ENV !== 'production') alapból ENGEDÉLYEZVE van.
+ * - Élesben (Vercel production) csak akkor látszanak, ha ENABLE_IHAROS_STOREFRONT=true!
+ * - Az Admin felületen (Készlet & Raktár, Rendelések) ettől függetlenül mindig láthatók.
+ */
+export function isIharosStorefrontEnabled(): boolean {
+    if (process.env.ENABLE_IHAROS_STOREFRONT === "true") return true;
+    if (process.env.ENABLE_IHAROS_STOREFRONT === "false") return false;
+    return process.env.NODE_ENV !== "production";
+}
+
+export function getStorefrontPartFilter(): { partnerId?: { not: string } } {
+    return isIharosStorefrontEnabled() ? {} : { partnerId: { not: IHAROS_PARTNER_ID } };
+}
+
 // A saját bontott raktárhoz tartozó partner ID-k (ADMIN profilok)
 export const OWN_WAREHOUSE_PARTNER_IDS = new Set([
     "7a0d12f3-f0dc-4063-98e8-4be3e3e63441", // Bontóáruház Saját
