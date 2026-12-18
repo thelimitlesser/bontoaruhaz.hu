@@ -1,7 +1,7 @@
 'use server';
 
 import { prisma } from "@/lib/prisma";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag, updateTag } from "next/cache";
 import { stripe } from "@/lib/stripe";
 import { sendOrderReceivedEmail, sendOrderConfirmedEmail, sendOrderReadyForPickupEmail, sendOrderManualInvoiceEmail, sendAdminNewOrderNotification, sendOrderOrderedFromSupplierEmail } from "@/lib/resend";
 import { createBillingoInvoice } from "@/lib/billingo";
@@ -227,12 +227,9 @@ export async function finalizeStripeOrder(paymentIntentId: string, sessionId?: s
 
         revalidatePath('/admin/orders');
         revalidatePath('/', 'layout');
-        // @ts-ignore
-        revalidateTag('products');
-        // @ts-ignore
-        revalidateTag('parts');
-        // @ts-ignore
-        revalidateTag('search');
+        for (const tag of ['products', 'parts', 'search', 'automotive', 'categories']) {
+            try { updateTag(tag); } catch { revalidateTag(tag, 'max'); }
+        }
         
         return { success: true };
     }
@@ -359,12 +356,9 @@ export async function createOrder(data: {
 
     revalidatePath('/admin/orders');
     revalidatePath('/', 'layout'); // Ensure public pages reflect the new stock immediately
-    // @ts-ignore
-    revalidateTag('products'); // Clear unstable_cache for products
-    // @ts-ignore
-    revalidateTag('parts');
-    // @ts-ignore
-    revalidateTag('search');
+    for (const tag of ['products', 'parts', 'search', 'automotive', 'categories']) {
+        try { updateTag(tag); } catch { revalidateTag(tag, 'max'); }
+    }
     return order;
 }
 

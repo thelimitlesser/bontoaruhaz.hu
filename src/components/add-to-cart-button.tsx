@@ -58,7 +58,7 @@ export function AddToCartButton({ product }: AddToCartButtonProps) {
         : status === "adding"
             ? "FOGLALÁS..."
             : isOutOfStock
-                ? "JELENLEG FOGLALT (MÁS KOSARÁBAN)"
+                ? ((product as any).inStock === false ? "ELFOGYOTT" : "JELENLEG FOGLALT (MÁS KOSARÁBAN)")
                 : isFullInCart
                     ? "MINDEN ELÉRHETŐ PÉLDÁNY A KOSÁRBAN"
                     : "KOSÁRBA TESZEM";

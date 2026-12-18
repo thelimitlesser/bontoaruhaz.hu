@@ -1,13 +1,16 @@
 'use server';
 
 import { prisma } from "@/lib/prisma";
-import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
+import { revalidatePath, revalidateTag, updateTag, unstable_cache } from "next/cache";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 
 function revalidate(tag: string) {
-    // @ts-ignore
-    revalidateTag(tag);
+    try {
+        updateTag(tag);
+    } catch {
+        revalidateTag(tag, "max");
+    }
 }
 import { getActiveSubcategoriesForModelAction, getActivePartItemsForModelAction } from "@/app/actions/vehicle";
 import { createClient } from "@/lib/supabase/server";

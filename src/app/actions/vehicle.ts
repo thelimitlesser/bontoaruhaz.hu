@@ -47,7 +47,7 @@ export async function getBrandsAction() {
             }
         },
         ['getBrandsAction-cache-v6'],
-        { revalidate: 3600, tags: ['vehicle-brands'] }
+        { revalidate: 3600, tags: ['vehicle-brands', 'parts'] }
     )();
 }
 
@@ -98,7 +98,7 @@ export async function getModelsByBrandAction(brandId: string) {
             }
         },
         [`getModelsByBrandAction-cache-v3-${brandId}`],
-        { revalidate: 3600, tags: [`vehicle-models-${brandId}`] }
+        { revalidate: 3600, tags: [`vehicle-models-${brandId}`, 'parts'] }
     )();
 }
 
@@ -185,7 +185,7 @@ export async function getActivePartOptionsAction(brandId?: string, modelId?: str
             }
         },
         [`getActivePartOptionsAction-cache-v3-${brandId || 'all'}-${modelId || 'all'}`],
-        { revalidate: 3600, tags: ['vehicle-part-options'] }
+        { revalidate: 3600, tags: ['vehicle-part-options', 'parts'] }
     )();
 }
 
@@ -227,7 +227,7 @@ export async function getActiveCategoriesForModelAction(brandId: string, modelId
             }
         },
         [`getActiveCategoriesForModelAction-cache-v3-${brandId}-${modelId}`],
-        { revalidate: 3600, tags: [`vehicle-categories-${brandId}-${modelId}`] }
+        { revalidate: 3600, tags: [`vehicle-categories-${brandId}-${modelId}`, 'parts'] }
     )();
 }
 
@@ -267,7 +267,7 @@ export async function getActiveSubcategoriesForModelAction(brandId: string, mode
             }
         },
         [`getActiveSubcategoriesForModelAction-cache-v3-${brandId}-${modelId}-${categoryId}`],
-        { revalidate: 3600, tags: [`vehicle-subcategories-${brandId}-${modelId}-${categoryId}`] }
+        { revalidate: 3600, tags: [`vehicle-subcategories-${brandId}-${modelId}-${categoryId}`, 'parts'] }
     )();
 }
 
@@ -307,7 +307,7 @@ export async function getActivePartItemsForModelAction(brandId: string, modelId:
             }
         },
         [`getActivePartItemsForModelAction-cache-v3-${brandId}-${modelId}-${subcategoryId}`],
-        { revalidate: 3600, tags: [`vehicle-partitems-${brandId}-${modelId}-${subcategoryId}`] }
+        { revalidate: 3600, tags: [`vehicle-partitems-${brandId}-${modelId}-${subcategoryId}`, 'parts'] }
     )();
 }
 
@@ -321,7 +321,7 @@ export async function getBrandBySlugAction(brandSlug: string) {
             });
         },
         [`brand-by-slug-v1-${brandSlug}`],
-        { revalidate: 3600, tags: ['vehicle-brands'] }
+        { revalidate: 3600, tags: ['vehicle-brands', 'parts'] }
     )();
 }
 
