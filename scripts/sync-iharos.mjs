@@ -705,7 +705,7 @@ async function main() {
   console.log("5. ARUK.dbf beolvasása...");
   const arukRows = readDbf(
     path.join(DEFAULT_IHAROS_DIR, "ARUK.dbf"),
-    new Set(["ACS", "AKOD", "ANEV", "GKKOD", "ATOR", "MEGSZUNT", "IGKOD", "SULY", "KEPKOD", "EXTRAKEP"])
+    new Set(["ACS", "AKOD", "ANEV", "GKKOD", "ATOR", "MEGSZUNT", "IGKOD", "SULY", "KEPKOD", "EXTRAKEP", "KISKER"])
   );
 
   const crossRefsByIgkod = new Map();
@@ -724,20 +724,49 @@ async function main() {
 
   const toCreate = [];
   const toUpdate = [];
-  let stats = { totalMainInStock: 0, excludedAcs: 0, skippedNoImage: 0, matchedBrand: 0, matchedModel: 0, matchedPartItem: 0, universal: 0, skippedBrand: 0 };
+  const seenFullCodes = new Set();
+  let stats = { totalActive: 0, inStockCount: 0, outOfStockCount: 0, excludedAcs: 0, skippedNoImage: 0, skippedUnder5000: 0, matchedBrand: 0, matchedModel: 0, matchedPartItem: 0, universal: 0, skippedBrand: 0 };
 
   for (const r of arukRows) {
-    if (r.ATOR !== "F" || r.MEGSZUNT !== "F") continue;
+    if (r.MEGSZUNT !== "F") continue;
     const fullCode = r.ACS + r.AKOD;
+    if (!fullCode || seenFullCodes.has(fullCode)) continue;
+    seenFullCodes.add(fullCode);
+
     const stockInfo = stockMap.get(fullCode);
-    if (!stockInfo || !stockInfo.inStock) continue;
+    const targetStock = (stockInfo && stockInfo.inStock) ? 10 : 0;
+    const kiskerPrice = (stockInfo && stockInfo.kisker > 0) ? stockInfo.kisker : (parseFloat(r.KISKER) || 0);
+    if (kiskerPrice <= 0) continue;
 
     if (EXCLUDED_ACS.has(r.ACS) || (r.ANEV || "").toLowerCase().includes("ld. katalogus")) {
       stats.excludedAcs++;
       continue;
     }
 
-    stats.totalMainInStock++;
+    const sellingPrice = calcSellingPrice(kiskerPrice);
+    // 5000 Ft alatti tételeket nem importáljuk
+    if (sellingPrice < 5000) {
+      stats.skippedUnder5000++;
+      continue;
+    }
+
+    const ownImgCode = (r.KEPKOD || r.EXTRAKEP || "").trim();
+    const sibImg = !ownImgCode && r.IGKOD ? siblingImgByIgkod.get(r.IGKOD) : null;
+    const imgAcs = ownImgCode ? r.ACS : (sibImg?.acs || "");
+    const imgCode = ownImgCode || (sibImg?.code || "");
+    const imageUrl = imgCode && imgAcs
+      ? `https://webshop.iharosauto.hu/Images/IH/ARUK/${encodeURIComponent(imgAcs)}/${encodeURIComponent(imgCode)}.JPG`
+      : "";
+
+    // Kép nélküli Iharos alkatrészeket NEM importáljuk
+    if (!imageUrl) {
+      stats.skippedNoImage++;
+      continue;
+    }
+
+    stats.totalActive++;
+    if (targetStock > 0) stats.inStockCount++;
+    else stats.outOfStockCount++;
 
     const gyar = (r.GKKOD || "").slice(0, 3);
     const isUniversal = !r.GKKOD || gyar === "UNI";
@@ -762,9 +791,6 @@ async function main() {
     const categoryId = itemMatch?.categoryId || cfg.categoryId;
     const subcategoryId = itemMatch?.subcategoryId || cfg.subcategoryId;
     if (partItemId) stats.matchedPartItem++;
-    const sellingPrice = calcSellingPrice(stockInfo.kisker);
-    // 1500 Ft alatti filléres tételeket (pl. műanyag patentek) nem importáljuk
-    if (sellingPrice < 1500) continue;
     const rawWeight = parseFloat(r.SULY);
     const weight = rawWeight > 0 ? Math.max(0.1, Math.round(rawWeight * 100) / 100) : 1.0;
     const shippingSpec = calculateIharosShipping(r.ACS, r.ANEV, weight, cfg);
@@ -785,24 +811,10 @@ async function main() {
     }
     const oems = Array.from(oeSet).slice(0, 20);
 
-    const ownImgCode = (r.KEPKOD || r.EXTRAKEP || "").trim();
-    const sibImg = !ownImgCode && r.IGKOD ? siblingImgByIgkod.get(r.IGKOD) : null;
-    const imgAcs = ownImgCode ? r.ACS : (sibImg?.acs || "");
-    const imgCode = ownImgCode || (sibImg?.code || "");
-    const imageUrl = imgCode && imgAcs
-      ? `https://webshop.iharosauto.hu/Images/IH/ARUK/${encodeURIComponent(imgAcs)}/${encodeURIComponent(imgCode)}.JPG`
-      : "";
-
-    // Kép nélküli Iharos alkatrészeket NEM importáljuk
-    if (!imageUrl) {
-      stats.skippedNoImage++;
-      continue;
-    }
-
     const existing = existingByCode.get(fullCode);
     if (existing) {
-      if (existing.stock !== 10 || existing.priceGross !== sellingPrice) {
-        toUpdate.push({ id: existing.id, priceNet: sellingPrice, priceGross: sellingPrice, stock: 10 });
+      if (existing.stock !== targetStock || existing.priceGross !== sellingPrice) {
+        toUpdate.push({ id: existing.id, priceNet: sellingPrice, priceGross: sellingPrice, stock: targetStock });
       }
     } else {
       toCreate.push({
@@ -816,7 +828,7 @@ async function main() {
         currency: "HUF",
         vatRate: 27,
         condition: "NEW",
-        stock: 10,
+        stock: targetStock,
         weight,
         length: shippingSpec.l,
         width: shippingSpec.w,
@@ -868,10 +880,15 @@ async function main() {
   if (toCreate.length > 0 && arutipByCode.size > 0) {
     console.log("6. Kompatibilis járművek (PartCompatibility) feltöltése...");
     const createdSkus = toCreate.map(c => c.sku);
-    const createdParts = await prisma.part.findMany({
-      where: { partnerId: IHAROS_PARTNER_ID, sku: { in: createdSkus } },
-      select: { id: true, sku: true, brandId: true, modelId: true }
-    });
+    const createdParts = [];
+    for (let i = 0; i < createdSkus.length; i += 5000) {
+      const batchSkus = createdSkus.slice(i, i + 5000);
+      const batchParts = await prisma.part.findMany({
+        where: { partnerId: IHAROS_PARTNER_ID, sku: { in: batchSkus } },
+        select: { id: true, sku: true, brandId: true, modelId: true }
+      });
+      createdParts.push(...batchParts);
+    }
     const compatRows = [];
     for (const p of createdParts) {
       const gkkods = arutipByCode.get(p.sku || "");
