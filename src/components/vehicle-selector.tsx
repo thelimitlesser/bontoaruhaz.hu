@@ -124,17 +124,23 @@ export function VehicleSelector({ initialBrands, initialModelsMap, initialPartOp
     
     // Part Options Cache
     const [partsCache, setPartsCache] = useState<Record<string, any[]>>({
-        "all": initialPartOptions 
+        "-": initialPartOptions 
     });
 
-    // Fetch active part options when brand or model changes
+    // Fetch active part options ONLY when a brand or model is selected (avoid wasted fetch on every homepage load)
     useEffect(() => {
+        if (!selectedBrand && !selectedModel) {
+            setCurrentPartOptions(initialPartOptions);
+            return;
+        }
+
         const cacheKey = `${selectedBrand}-${selectedModel}`;
         if (partsCache[cacheKey]) {
             setCurrentPartOptions(partsCache[cacheKey]);
             return;
         }
 
+        let active = true;
         const fetchParts = async () => {
             setIsLoadingParts(true);
             try {
@@ -145,16 +151,23 @@ export function VehicleSelector({ initialBrands, initialModelsMap, initialPartOp
                 const res = await fetch(url);
                 const parts = await res.json();
                 const results = parts.error ? [] : parts;
-                setCurrentPartOptions(results);
-                setPartsCache(prev => ({ ...prev, [cacheKey]: results }));
+                if (active) {
+                    setCurrentPartOptions(results);
+                    setPartsCache(prev => ({ ...prev, [cacheKey]: results }));
+                }
             } catch (error) {
-                console.error("Error fetching active parts:", error);
+                if (active) {
+                    console.error("Error fetching active parts:", error);
+                }
             } finally {
-                setIsLoadingParts(false);
+                if (active) {
+                    setIsLoadingParts(false);
+                }
             }
         };
 
         fetchParts();
+        return () => { active = false; };
     }, [selectedBrand, selectedModel]);
 
     const handleSearch = async (e?: React.FormEvent) => {
@@ -301,7 +314,7 @@ export function VehicleSelector({ initialBrands, initialModelsMap, initialPartOp
                                         if (val) scrollToSearchTop();
                                     }}
                                     hideAllOption={true}
-                                    disabled={isLoadingParts}
+                                    disabled={!selectedBrand || isLoadingParts}
                                 />
                             </div>
 

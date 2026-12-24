@@ -21,38 +21,57 @@ export function Navbar() {
     const pathname = usePathname();
     const { totalItems, setIsCartOpen } = useCart();
     const dropdownRef = useRef<HTMLDivElement>(null);
+    const syncedUserIdRef = useRef<string | null>(null);
     const supabase = createClient();
 
     useEffect(() => {
         setIsMounted(true);
-        const getUser = async () => {
-            const { data: { user } } = await supabase.auth.getUser();
-            if (user) {
-                try {
-                    const dbRole = await syncAndGetUserRole();
-                    setUser({ ...user, role: dbRole });
-                } catch (e) {
-                    console.error("Failed to fetch user role", e);
-                    setUser(user);
-                }
-            } else {
-                setUser(user);
-            }
-            setLoading(false);
-        };
-        getUser();
 
-        const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-            if (session?.user) {
-                try {
-                    const dbRole = await syncAndGetUserRole();
-                    setUser({ ...session.user, role: dbRole });
-                } catch (e) {
-                    setUser(session.user);
-                }
-            } else {
+        const resolveUserWithRole = async (authUser: any) => {
+            if (!authUser) {
+                syncedUserIdRef.current = null;
                 setUser(null);
+                setLoading(false);
+                return;
             }
+
+            // Reuse sessionStorage-cached role for this user ID to avoid duplicate Server Action invocations
+            const storageKey = `bontoaruhaz-role-${authUser.id}`;
+            const cachedRole = typeof window !== "undefined" ? sessionStorage.getItem(storageKey) : null;
+            if (cachedRole) {
+                syncedUserIdRef.current = authUser.id;
+                setUser({ ...authUser, role: cachedRole });
+                setLoading(false);
+                return;
+            }
+
+            if (syncedUserIdRef.current === authUser.id) {
+                setLoading(false);
+                return;
+            }
+            syncedUserIdRef.current = authUser.id;
+
+            try {
+                const dbRole = await syncAndGetUserRole();
+                if (dbRole && typeof window !== "undefined") {
+                    sessionStorage.setItem(storageKey, dbRole);
+                }
+                setUser({ ...authUser, role: dbRole });
+            } catch (e) {
+                console.error("Failed to fetch user role", e);
+                setUser(authUser);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+            if (event === "SIGNED_OUT" && typeof window !== "undefined") {
+                Object.keys(sessionStorage)
+                    .filter((k) => k.startsWith("bontoaruhaz-role-"))
+                    .forEach((k) => sessionStorage.removeItem(k));
+            }
+            await resolveUserWithRole(session?.user || null);
         });
 
         return () => subscription.unsubscribe();

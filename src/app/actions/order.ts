@@ -226,7 +226,7 @@ export async function finalizeStripeOrder(paymentIntentId: string, sessionId?: s
         }
 
         revalidatePath('/admin/orders');
-        revalidatePath('/', 'layout');
+        revalidatePath('/', 'page');
         for (const tag of ['products', 'parts', 'search', 'automotive', 'categories']) {
             try { updateTag(tag); } catch { revalidateTag(tag, 'max'); }
         }
@@ -355,7 +355,10 @@ export async function createOrder(data: {
     }
 
     revalidatePath('/admin/orders');
-    revalidatePath('/', 'layout'); // Ensure public pages reflect the new stock immediately
+    revalidatePath('/', 'page'); // Refresh homepage without nuking unrelated static/ISR pages
+    for (const item of items) {
+        try { updateTag(`part-${item.id}`); } catch { revalidateTag(`part-${item.id}`, 'max'); }
+    }
     for (const tag of ['products', 'parts', 'search', 'automotive', 'categories']) {
         try { updateTag(tag); } catch { revalidateTag(tag, 'max'); }
     }

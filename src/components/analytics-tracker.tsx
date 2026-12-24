@@ -58,14 +58,24 @@ function detectAndStoreChannel(searchParams: URLSearchParams): string {
     return "Közvetlen";
 }
 
-function sendBeaconEvent(payload: {
+type AnalyticsPayloadItem = {
     sessionId: string;
     eventType: "PAGE_VIEW" | "PRODUCT_VIEW" | "ADD_TO_CART" | "CHECKOUT_START";
     path: string;
     channel: string;
     partId?: string;
-}) {
-    if (typeof window === "undefined") return;
+};
+
+function isAutomatedClient(): boolean {
+    if (typeof window === "undefined" || typeof navigator === "undefined") return true;
+    if (navigator.webdriver) return true;
+    return /bot|crawl|spider|slurp|lighthouse|headless|facebookexternalhit|whatsapp|telegrambot|preview/i.test(
+        navigator.userAgent || ""
+    );
+}
+
+function sendBeaconPayload(payload: AnalyticsPayloadItem | { events: AnalyticsPayloadItem[] }) {
+    if (typeof window === "undefined" || isAutomatedClient()) return;
     const json = JSON.stringify(payload);
     try {
         if (navigator.sendBeacon) {
@@ -89,7 +99,7 @@ export function trackAnalyticsEvent(
     path?: string,
     partId?: string
 ) {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || isAutomatedClient()) return;
     const currentPath = path || window.location.pathname;
     if (currentPath.startsWith("/admin")) return;
 
@@ -97,7 +107,7 @@ export function trackAnalyticsEvent(
     if (!sessionId) return;
     const channel = sessionStorage.getItem("bontoaruhaz-channel") || "Közvetlen";
 
-    sendBeaconEvent({
+    sendBeaconPayload({
         sessionId,
         eventType,
         path: currentPath,
@@ -112,7 +122,7 @@ export function AnalyticsTracker() {
     const lastTrackedRef = useRef<string>("");
 
     useEffect(() => {
-        if (!pathname || pathname.startsWith("/admin")) return;
+        if (!pathname || pathname.startsWith("/admin") || isAutomatedClient()) return;
 
         const key = `${pathname}?${searchParams?.toString() || ""}`;
         if (lastTrackedRef.current === key) return;
@@ -123,30 +133,33 @@ export function AnalyticsTracker() {
 
         const channel = detectAndStoreChannel(new URLSearchParams(searchParams?.toString() || ""));
 
-        // Always record PAGE_VIEW
-        sendBeaconEvent({
-            sessionId,
-            eventType: "PAGE_VIEW",
-            path: pathname,
-            channel,
-        });
+        // Batch PAGE_VIEW + semantic funnel event into a single HTTP request (cuts Function invocations in half on product/checkout pages)
+        const events: AnalyticsPayloadItem[] = [
+            {
+                sessionId,
+                eventType: "PAGE_VIEW",
+                path: pathname,
+                channel,
+            },
+        ];
 
-        // Also record semantic funnel events cleanly
         if (pathname.startsWith("/product/")) {
-            sendBeaconEvent({
+            events.push({
                 sessionId,
                 eventType: "PRODUCT_VIEW",
                 path: pathname,
                 channel,
             });
         } else if (pathname === "/checkout") {
-            sendBeaconEvent({
+            events.push({
                 sessionId,
                 eventType: "CHECKOUT_START",
                 path: pathname,
                 channel,
             });
         }
+
+        sendBeaconPayload(events.length === 1 ? events[0] : { events });
     }, [pathname, searchParams]);
 
     return null;

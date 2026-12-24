@@ -1,0 +1,24 @@
+# Exclude local logs, test outputs, archives, and scratch artifacts from Vercel builds
+.git
+.github
+playwright-report
+test-results
+tests
+scratch
+bin
+*.log
+.gemini_*.log
+tsconfig.tsbuildinfo
+potrace.tar.gz
+pxp_api_parsed.txt
+public/brands/candidates
+capture_full_page.js
+generate_pdf_preview.js
+clean-dark-classes.js
+parse.py
+parse_pdf.cjs
+parse_pdf.mjs
+update_parts.mjs
+update_parts.py
+git_diff.mjs
+start_server.command

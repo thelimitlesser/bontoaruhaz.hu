@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getProductUrl } from '@/utils/slug';
 import { IHAROS_PARTNER_ID, isIharosStorefrontEnabled } from '@/lib/b2b';
 
-export const revalidate = 3600; // Cache feed for 1 hour
+export const revalidate = 14400; // Cache feed for 4 hours
 
 function escapeXml(unsafe: string): string {
     return unsafe
@@ -133,7 +133,7 @@ export async function GET() {
         return new NextResponse(xml, {
             headers: {
                 'Content-Type': 'application/xml; charset=utf-8',
-                'Cache-Control': 's-maxage=3600, stale-while-revalidate'
+                'Cache-Control': 'public, s-maxage=14400, stale-while-revalidate=86400'
             }
         });
     } catch (error: any) {

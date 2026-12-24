@@ -108,6 +108,7 @@ export function BrandModelsList({ brand, models }: BrandModelsListProps) {
                           <Link
                             key={model.id}
                             href={`/brand/${brand.slug}/${model.slug}`}
+                            prefetch={false}
                             className="text-[13px] font-bold text-gray-800 hover:text-[var(--color-primary)] transition-colors uppercase tracking-tight py-1 flex items-center gap-2 group/item"
                           >
                             <div className="w-1.5 h-1.5 rounded-full bg-gray-400 group-hover/item:bg-[var(--color-primary)] transition-colors" />

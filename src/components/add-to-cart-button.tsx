@@ -6,11 +6,18 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useCart } from "@/context/cart-context";
 import { Product } from "@/lib/mock-data";
 
-interface AddToCartButtonProps {
-    product: Product;
+interface ActiveReservationWindow {
+    quantity: number;
+    expiresAt: number;
 }
 
-export function AddToCartButton({ product }: AddToCartButtonProps) {
+interface AddToCartButtonProps {
+    product: Product;
+    totalStock?: number;
+    activeReservations?: ActiveReservationWindow[];
+}
+
+export function AddToCartButton({ product, totalStock, activeReservations }: AddToCartButtonProps) {
     const { addItem, items } = useCart();
     const [status, setStatus] = useState<"idle" | "adding" | "added">("idle");
     const [flyCoords, setFlyCoords] = useState<{ startX: number; startY: number; endX: number; endY: number } | null>(null);
@@ -18,15 +25,27 @@ export function AddToCartButton({ product }: AddToCartButtonProps) {
 
     const cartItem = items.find(i => i.id === product.id);
     const inCartQuantity = cartItem?.quantityInCart || 0;
-    const isOutOfStock = product.quantity <= 0;
-    const isFullInCart = inCartQuantity >= product.quantity;
+    // Compute live non-expired reservations client-side so an expired 15-min reservation never locks a product in ISR cache,
+    // and add back this visitor's own cart quantity without touching cookies() on the server.
+    const maxStock = typeof totalStock === "number" ? totalStock : Math.max(product.quantity, inCartQuantity);
+    const remainingFromLiveWindow = typeof totalStock === "number" && Array.isArray(activeReservations)
+        ? Math.max(
+            0,
+            totalStock - activeReservations
+                .filter(r => r.expiresAt > Date.now())
+                .reduce((acc, r) => acc + r.quantity, 0)
+        )
+        : Math.max(0, product.quantity);
+    const availableForThisUser = Math.min(maxStock, remainingFromLiveWindow + inCartQuantity);
+    const isOutOfStock = availableForThisUser <= 0;
+    const isFullInCart = availableForThisUser > 0 && inCartQuantity >= availableForThisUser;
 
     const handleAddToCart = async () => {
         if (status !== "idle") return;
         setStatus("adding");
 
         const rect = buttonRef.current?.getBoundingClientRect();
-        const success = await addItem(product);
+        const success = await addItem({ ...product, quantity: availableForThisUser });
 
         if (success) {
             setStatus("added");

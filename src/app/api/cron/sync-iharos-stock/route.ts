@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { revalidateTag } from "next/cache";
 import { syncIharosDailyStock } from "@/lib/b2b/iharos-stock-sync";
+import { isIharosStorefrontEnabled } from "@/lib/b2b";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 
@@ -46,7 +47,7 @@ export async function GET(request: Request) {
             return NextResponse.json(summary, { status: 500 });
         }
 
-        if (summary.updated > 0) {
+        if (summary.updated > 0 && isIharosStorefrontEnabled()) {
             try {
                 revalidateTag("parts", "max");
                 revalidateTag("products", "max");

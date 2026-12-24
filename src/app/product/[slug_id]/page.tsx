@@ -1,32 +1,32 @@
 export const revalidate = 3600;
-import { getRelatedProducts, getProductPageDataAction, getProductMetadataAction } from "@/app/actions/product";
-import { extractIdFromSlug, getProductSlug, getProductUrl } from "@/utils/slug";
+export const dynamicParams = true;
+import { Suspense } from "react";
+import { getProductPageDataAction, getProductMetadataAction, getProductCompatibilitiesAction } from "@/app/actions/product";
+import { extractIdFromSlug, getProductSlug } from "@/utils/slug";
 import { redirect } from "next/navigation";
-import { ArrowLeft, CheckCircle2, ShieldCheck, Truck, Star, Settings, Calendar, Hash, Factory, Info, Phone, HelpCircle, Globe, ChevronRight, Box } from "lucide-react";
+import { ShieldCheck, Truck, Star, Settings, Calendar, Hash, Factory, Info, Phone, HelpCircle, Globe } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cookies } from "next/headers";
 import { ProductGallery } from "@/components/product-gallery";
 import { CompatibilityWrapper } from "@/components/compatibility-wrapper";
 import { AddToCartButton } from "@/components/add-to-cart-button";
 import { Product } from "@/lib/mock-data";
 import { RelatedProductsWrapper } from "@/components/related-products-wrapper";
+import { ProductBreadcrumbAndTitle, ProductYearCard, ProductCompatibilityOption } from "@/components/product-contextual-display";
 import { clsx } from "clsx";
 
-
+export async function generateStaticParams() {
+  // On-demand ISR: Vercel CDN caches on first request without overloading DB during build
+  return [];
+}
 
 export async function generateMetadata({ 
-  params,
-  searchParams
+  params
 }: { 
-  params: Promise<{ slug_id: string }>,
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+  params: Promise<{ slug_id: string }>
 }): Promise<import("next").Metadata> {
   try {
     const { slug_id } = await params;
-    const resolvedSearchParams = await searchParams;
-    const v_make = resolvedSearchParams.v_make as string | undefined;
-    const v_model = resolvedSearchParams.v_model as string | undefined;
 
     const id = extractIdFromSlug(slug_id);
     const data = await getProductMetadataAction(id);
@@ -37,52 +37,18 @@ export async function generateMetadata({
       };
     }
 
-    const { dbPart } = data;
-    let { brandName, modelName } = data;
+    const { dbPart, brandName, modelName } = data;
 
     // Calculate canonicalSlugId for the canonical tag
     const canonicalSlug = getProductSlug(dbPart.name, brandName || "", modelName || "", dbPart.sku);
     const canonicalSlugId = `${canonicalSlug}-${dbPart.id}`;
 
-    // Handle Dynamic Compatibility Context for SEO Meta
-    let contextYears = "";
-    if (v_make || v_model) {
-      const { prisma } = await import("@/lib/prisma");
-      const [compatBrand, compatModel, compatRecord] = await Promise.all([
-        v_make ? prisma.vehicleBrand.findUnique({ where: { id: v_make }, select: { name: true } }) : Promise.resolve(null),
-        v_model ? prisma.vehicleModel.findUnique({ where: { id: v_model }, select: { name: true } }) : Promise.resolve(null),
-        (v_make && v_model) ? prisma.partCompatibility.findFirst({
-          where: { partId: id, brandId: v_make, modelId: v_model },
-          select: { yearFrom: true, yearTo: true }
-        }) : Promise.resolve(null)
-      ]);
-
-      if (compatBrand) brandName = compatBrand.name;
-      if (compatModel) modelName = compatModel.name;
-
-      if (compatRecord) {
-        if (compatRecord.yearFrom && compatRecord.yearTo) {
-          contextYears = `(${compatRecord.yearFrom} - ${compatRecord.yearTo})`;
-        } else if (compatRecord.yearFrom) {
-          contextYears = `(${compatRecord.yearFrom}-től)`;
-        } else if (compatRecord.yearTo) {
-          contextYears = `(${compatRecord.yearTo}-ig)`;
-        }
-      }
-    }
-    
     // SEO-ready title with powerful keywords
-    let partNameClean = dbPart.name.includes(brandName) ? dbPart.name.split(brandName)[1].trim() : dbPart.name;
-    
-    // NEW: If we have context years, try to strip ANY year pattern from the part name clean
-    // to avoid double years like "Légzsák (2009-2015) (2010-2017)"
-    if (contextYears) {
-      partNameClean = partNameClean.replace(/\(\??\d{4}\s*-\s*\??\d{4}\)/g, '').replace(/\(\??\d{4}-től\)/g, '').replace(/\(\??\d{4}-ig\)/g, '').trim();
-    }
+    const partNameClean = dbPart.name.includes(brandName) ? dbPart.name.split(brandName)[1].trim() : dbPart.name;
 
     const isNewPart = (dbPart.condition || "USED").toUpperCase() === "NEW" || dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a";
     const titlePrefix = isNewPart ? "Új Utángyártott" : "Gyári Bontott";
-    const title = `${titlePrefix} ${brandName} ${modelName} ${partNameClean} ${contextYears}`.trim() + " - Garanciával | Bontóáruház";
+    const title = `${titlePrefix} ${brandName} ${modelName} ${partNameClean}`.trim() + " - Garanciával | Bontóáruház";
     const description = dbPart.description 
       ? dbPart.description.slice(0, 155) + "..." 
       : isNewPart
@@ -91,7 +57,7 @@ export async function generateMetadata({
 
     const rawImages = (dbPart.images || "").trim();
     const images = rawImages === "[]" ? [] : rawImages.split(",").filter(img => img.length > 0 && img !== "[]");
-    const mainImage = images.length > 0 ? images[0] : "https://bontoaruhaz.hu/logo_orange.png";
+    const mainImage = images.length > 0 ? images[0] : "https://www.bontoaruhaz.hu/logo_orange.png";
 
     return {
       title,
@@ -100,7 +66,7 @@ export async function generateMetadata({
         ? [`${brandName} ${modelName} alkatrész`, `${dbPart.name} ára`, "új utángyártott autóalkatrész", "autóalkatrész online"]
         : [`${brandName} ${modelName} alkatrész`, `${dbPart.name} ára`, "bontott autóalkatrész", "gyári alkatrész", "autóbontó online"],
       alternates: {
-        canonical: `https://bontoaruhaz.hu/product/${canonicalSlugId}`,
+        canonical: `https://www.bontoaruhaz.hu/product/${canonicalSlugId}`,
       },
       openGraph: {
         title,
@@ -126,16 +92,11 @@ export async function generateMetadata({
 
 
 export default async function ProductPage({ 
-  params,
-  searchParams
+  params
 }: { 
-  params: Promise<{ slug_id: string }>,
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+  params: Promise<{ slug_id: string }>
 }) {
   const { slug_id } = await params;
-  const resolvedSearchParams = await searchParams;
-  const v_make = resolvedSearchParams.v_make as string | undefined;
-  const v_model = resolvedSearchParams.v_model as string | undefined;
 
   const id = extractIdFromSlug(slug_id);
   const data = await getProductPageDataAction(id);
@@ -145,9 +106,20 @@ export default async function ProductPage({
   }
 
   const { dbPart, brandObj, modelObj, categoryObj, subcategoryObj, partItemObj } = data;
+  const rawCompatibilities = await getProductCompatibilitiesAction(dbPart.id);
+  const compatibilityOptions: ProductCompatibilityOption[] = rawCompatibilities.map((c: any) => ({
+    brandId: c.brandId || null,
+    modelId: c.modelId || null,
+    brandName: c.brandName || "",
+    modelName: c.modelName || "",
+    brandSlug: c.VehicleModel?.VehicleBrand?.slug || null,
+    modelSlug: c.VehicleModel?.slug || null,
+    yearFrom: c.yearFrom ?? null,
+    yearTo: c.yearTo ?? null,
+  }));
 
-  let brandName = brandObj?.name || dbPart.brandId || "Ismeretlen";
-  let modelName = modelObj?.name || dbPart.modelId || "Ismeretlen";
+  const brandName = brandObj?.name || dbPart.brandId || "Ismeretlen";
+  const modelName = modelObj?.name || dbPart.modelId || "Ismeretlen";
   
   // Keep original donor info for the compatibility table
   const originalBrandName = brandName;
@@ -157,44 +129,10 @@ export default async function ProductPage({
   const subcategoryName = subcategoryObj?.name || dbPart.subcategoryId || null;
   const partItemName = partItemObj?.name || dbPart.partItemId || null;
 
-  let brandSlug = brandObj?.slug || dbPart.brandId;
-  let modelSlug = modelObj?.slug || dbPart.modelId;
-
-  // --- Dynamic Compatibility Logic ---
-  let isDynamicNaming = false;
-  let contextBrand = null;
-  let contextModel = null;
-  let displayYearFrom = dbPart.yearFrom;
-  let displayYearTo = dbPart.yearTo;
-
-  if (v_make || v_model) {
-    const { prisma } = await import("@/lib/prisma");
-    const [compatBrand, compatModel, compatRecord] = await Promise.all([
-      v_make ? prisma.vehicleBrand.findUnique({ where: { id: v_make } }) : Promise.resolve(null),
-      v_model ? prisma.vehicleModel.findUnique({ where: { id: v_model } }) : Promise.resolve(null),
-      (v_make && v_model) ? prisma.partCompatibility.findFirst({
-        where: { partId: id, brandId: v_make, modelId: v_model }
-      }) : Promise.resolve(null)
-    ]);
-
-    contextBrand = compatBrand;
-    contextModel = compatModel;
-
-    if (compatBrand) {
-      brandName = compatBrand.name;
-      brandSlug = compatBrand.slug;
-      isDynamicNaming = true;
-    }
-    if (compatModel) {
-      modelName = compatModel.name;
-      modelSlug = compatModel.slug;
-      isDynamicNaming = true;
-    }
-    if (compatRecord && (compatRecord.yearFrom || compatRecord.yearTo)) {
-      displayYearFrom = compatRecord.yearFrom;
-      displayYearTo = compatRecord.yearTo;
-    }
-  }
+  const brandSlug = brandObj?.slug || dbPart.brandId;
+  const modelSlug = modelObj?.slug || dbPart.modelId;
+  const displayYearFrom = dbPart.yearFrom;
+  const displayYearTo = dbPart.yearTo;
 
   const categorySlug = categoryObj?.slug || dbPart.categoryId;
   const subcategorySlug = subcategoryObj?.slug || dbPart.subcategoryId;
@@ -203,15 +141,10 @@ export default async function ProductPage({
   const canonicalSlug = getProductSlug(dbPart.name, brandObj?.name || dbPart.brandId || "", modelObj?.name || dbPart.modelId || "", dbPart.sku);
   const canonicalSlugId = `${canonicalSlug}-${dbPart.id}`;
 
-  // Canonical Redirect Logic
-  // Only redirect if NOT in dynamic mode (no v_make/v_model)
-  // AND the current slug doesn't match the canonical one
-  if (!v_make && !v_model) {
-    if (slug_id !== canonicalSlugId) {
-      redirect(`/product/${canonicalSlugId}`);
-    }
+  // Redirect bare UUID URLs to canonical slug URL without breaking compatible-vehicle slug URLs
+  if (slug_id === dbPart.id && slug_id !== canonicalSlugId) {
+    redirect(`/product/${canonicalSlugId}`);
   }
-
 
   const normalizedCondition = (dbPart.condition || "USED").toUpperCase();
   const conditionMap: Record<string, string> = { 
@@ -227,64 +160,17 @@ export default async function ProductPage({
   const images = rawImagesStr === "[]" ? [] : rawImagesStr.split(",").filter(img => img.length > 0 && img !== "[]");
   const mainImage = images.length > 0 ? images[0] : "/logo_orange.png";
 
-  const cookieStore = await cookies();
-  const sessionId = cookieStore.get("bontoaruhaz-session-id")?.value || null;
-
-  // Filter reservations: Ignore the current user's session ID when calculating availability
-  const reservationsByOthers = dbPart.reservations?.filter(r => r.sessionId !== sessionId) || [];
-  const bookedByOthers = reservationsByOthers.reduce((acc, r) => acc + r.quantity, 0);
-  
-  // For the display: Count ALL active reservations (to show what's left on the shelf)
-  const bookedByAll = dbPart.reservations?.reduce((acc, r) => acc + r.quantity, 0) || 0;
+  // Count active (non-expired) reservations publicly — own cart allowance & live expiry are handled client-side
+  const nowMs = Date.now();
+  const activeReservations = (dbPart.reservations || [])
+    .map(r => ({ quantity: r.quantity, expiresAt: new Date(r.expiresAt).getTime() }))
+    .filter(r => r.expiresAt > nowMs);
+  const bookedByAll = activeReservations.reduce((acc, r) => acc + r.quantity, 0);
   const remainingOnShelf = Math.max(0, dbPart.stock - bookedByAll);
 
-  // Re-generate product name if dynamic
-  let finalDisplayName = dbPart.name;
-  if (isDynamicNaming && contextBrand && contextModel) {
-    if (dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a") {
-      // B2B terméknél: megőrizzük a pontos Iharos műszaki nevet (" - " előtti rész),
-      // és csak a mögötte lévő jármű + évjárat részt cseréljük le a keresett autóra!
-      const techPart = dbPart.name.includes(" - ") ? dbPart.name.split(" - ")[0].trim() : dbPart.name;
-      const newYearStr = (displayYearFrom && displayYearTo)
-        ? ` (${displayYearFrom}-${displayYearTo})`
-        : displayYearFrom ? ` (${displayYearFrom}-)` : displayYearTo ? ` (-${displayYearTo})` : "";
-      finalDisplayName = `${techPart} - ${contextBrand.name} ${contextModel.name}${newYearStr}`;
-    } else {
-      const primaryBrand = brandObj?.name || "";
-      const primaryModel = modelObj?.name || "";
-      
-      if (primaryBrand && primaryModel) {
-        const primaryFull = `${primaryBrand} ${primaryModel}`;
-        if (finalDisplayName.toLowerCase().includes(primaryFull.toLowerCase())) {
-          const regex = new RegExp(primaryFull.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-          finalDisplayName = finalDisplayName.replace(regex, `${contextBrand.name} ${contextModel.name}`);
-        } else if (finalDisplayName.toLowerCase().includes(primaryBrand.toLowerCase())) {
-          const regex = new RegExp(primaryBrand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-          finalDisplayName = finalDisplayName.replace(regex, contextBrand.name);
-        }
-      }
-      
-      // Fallback: Prepend if no swap happened or brands/models missing in original name
-      if (finalDisplayName === dbPart.name && !finalDisplayName.toLowerCase().startsWith(contextBrand.name.toLowerCase())) {
-        finalDisplayName = `${contextBrand.name} ${contextModel.name} ${partItemName || dbPart.name}`;
-      }
+  const finalDisplayName = dbPart.name;
 
-      // NEW: Replace the year range if it exists in the name
-      if (displayYearFrom || displayYearTo) {
-        const newYearStr = (displayYearFrom && displayYearTo) 
-          ? `(${displayYearFrom} - ${displayYearTo})` 
-          : displayYearFrom ? `(${displayYearFrom}-)` : `(-${displayYearTo})`;
-        
-        // Pattern to match common year formats in our names: (2000-2010) or (2000 - 2010), including optional ?
-        const yearRegex = /\(\??\d{4}\s*-\s*\??\d{4}\)|\(\??\d{4}-től\)|\(\??\d{4}-ig\)/g;
-        if (yearRegex.test(finalDisplayName)) {
-          finalDisplayName = finalDisplayName.replace(yearRegex, newYearStr);
-        }
-      }
-    }
-  }
-
-  const product: Product = {
+  const product: Product & { inStock?: boolean } = {
     id: dbPart.id,
     name: finalDisplayName,
     price: dbPart.priceGross,
@@ -294,12 +180,31 @@ export default async function ProductPage({
     brand: brandName,
     model: modelName,
     sku: dbPart.sku || "",
-    quantity: dbPart.stock - bookedByOthers,
+    quantity: remainingOnShelf,
+    inStock: dbPart.stock > 0,
     shippingPrice: (dbPart as any).shippingPrice,
     weight: (dbPart as any).weight,
     length: (dbPart as any).length,
     width: (dbPart as any).width,
     height: (dbPart as any).height,
+  };
+
+  const contextDisplayProps = {
+    dbPartName: dbPart.name,
+    partnerId: dbPart.partnerId || null,
+    primaryBrandName: brandName,
+    primaryModelName: modelName,
+    primaryBrandSlug: brandSlug || null,
+    primaryModelSlug: modelSlug || null,
+    categoryName,
+    categorySlug: categorySlug || null,
+    subcategoryName,
+    subcategorySlug: subcategorySlug || null,
+    partItemName,
+    partItemSlug: partItemSlug || null,
+    defaultYearFrom: displayYearFrom,
+    defaultYearTo: displayYearTo,
+    compatibilities: compatibilityOptions,
   };
 
   const galleryImages = images.length > 0 ? images : [mainImage];
@@ -327,25 +232,25 @@ export default async function ProductPage({
         "@type": "ListItem",
         "position": 1,
         "name": "Főoldal",
-        "item": "https://bontoaruhaz.hu"
+        "item": "https://www.bontoaruhaz.hu"
       },
       {
         "@type": "ListItem",
         "position": 2,
         "name": brandName,
-        "item": `https://bontoaruhaz.hu/brand/${brandSlug}`
+        "item": `https://www.bontoaruhaz.hu/brand/${brandSlug}`
       },
       {
         "@type": "ListItem",
         "position": 3,
         "name": modelName,
-        "item": `https://bontoaruhaz.hu/brand/${brandSlug}/${modelSlug}`
+        "item": `https://www.bontoaruhaz.hu/brand/${brandSlug}/${modelSlug}`
       },
       ...(categoryName ? [{
         "@type": "ListItem",
         "position": 4,
         "name": categoryName,
-        "item": `https://bontoaruhaz.hu/brand/${brandSlug}/${modelSlug}/${categorySlug}`
+        "item": `https://www.bontoaruhaz.hu/brand/${brandSlug}/${modelSlug}/${categorySlug}`
       }] : [])
     ]
   };
@@ -364,7 +269,7 @@ export default async function ProductPage({
     },
     "offers": {
       "@type": "Offer",
-      "url": `https://bontoaruhaz.hu/product/${canonicalSlugId}`,
+      "url": `https://www.bontoaruhaz.hu/product/${canonicalSlugId}`,
       "priceCurrency": dbPart.currency || "HUF",
       "price": dbPart.priceGross,
       "availability": dbPart.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
@@ -416,64 +321,37 @@ export default async function ProductPage({
       />
       <div className="w-full">
 
-        {/* Breadcrumb Navigation */}
-        <nav className="flex items-center gap-2 text-sm font-bold text-gray-600 uppercase tracking-wide overflow-x-auto whitespace-nowrap mb-4 scrollbar-hide">
-          <Link href="/" className="hover:text-black transition-colors shrink-0">
-            KEZDŐLAP
-          </Link>
-          <span className="shrink-0 text-gray-400">/</span>
-          
-          {brandSlug && (
-            <>
-              <Link href={`/brand/${brandSlug}`} className="hover:text-black transition-colors shrink-0">
-                {product.brand}
-              </Link>
+        {/* Breadcrumb Navigation & Title (supports client-side ?v_make/&v_model context without breaking ISR) */}
+        <Suspense fallback={
+          <>
+            <nav className="flex items-center gap-2 text-sm font-bold text-gray-600 uppercase tracking-wide overflow-x-auto whitespace-nowrap mb-4 scrollbar-hide">
+              <Link href="/" className="hover:text-black transition-colors shrink-0">KEZDŐLAP</Link>
               <span className="shrink-0 text-gray-400">/</span>
-            </>
-          )}
-
-          {modelSlug && (
-            <>
-              <Link href={`/brand/${brandSlug}/${modelSlug}`} className="hover:text-black transition-colors shrink-0">
-                {product.model}
-              </Link>
-              <span className="shrink-0 text-gray-400">/</span>
-            </>
-          )}
-
-          {categorySlug && categoryName && (
-            <>
-              <Link href={`/brand/${brandSlug}/${modelSlug}/${categorySlug}`} className={`hover:text-black transition-colors shrink-0 ${!subcategorySlug ? 'text-[var(--color-primary)] font-extrabold' : ''}`}>
-                {categoryName}
-              </Link>
-            </>
-          )}
-
-          {subcategorySlug && subcategoryName && (
-            <>
-              <span className="shrink-0 text-gray-400">/</span>
-              <Link href={`/brand/${brandSlug}/${modelSlug}/${categorySlug}/${subcategorySlug}`} className={`hover:text-black transition-colors shrink-0 ${!partItemSlug ? 'text-[var(--color-primary)] font-extrabold' : ''}`}>
-                {subcategoryName}
-              </Link>
-            </>
-          )}
-
-          {partItemSlug && partItemName && (
-            <>
-              <span className="shrink-0 text-gray-400">/</span>
-              <span className="text-[var(--color-primary)] font-extrabold shrink-0">
-                {partItemName}
-              </span>
-            </>
-          )}
-        </nav>
-
-        {/* Title Area - Moved out of the Left Column for alignment */}
-        <div className="mb-8">
-          <h1 className="text-2xl sm:text-4xl font-black text-gray-900 leading-tight tracking-tighter break-words">
-            {product.name}
-          </h1>
-        </div>
+              {brandSlug && (
+                <>
+                  <Link href={`/brand/${brandSlug}`} className="hover:text-black transition-colors shrink-0">{product.brand}</Link>
+                  <span className="shrink-0 text-gray-400">/</span>
+                </>
+              )}
+              {modelSlug && (
+                <>
+                  <Link href={`/brand/${brandSlug}/${modelSlug}`} className="hover:text-black transition-colors shrink-0">{product.model}</Link>
+                  <span className="shrink-0 text-gray-400">/</span>
+                </>
+              )}
+              {categorySlug && categoryName && (
+                <Link href={`/brand/${brandSlug}/${modelSlug}/${categorySlug}`} className={`hover:text-black transition-colors shrink-0 ${!subcategorySlug ? 'text-[var(--color-primary)] font-extrabold' : ''}`}>{categoryName}</Link>
+              )}
+            </nav>
+            <div className="mb-8">
+              <h1 className="text-2xl sm:text-4xl font-black text-gray-900 leading-tight tracking-tighter break-words">
+                {product.name}
+              </h1>
+            </div>
+          </>
+        }>
+          <ProductBreadcrumbAndTitle {...contextDisplayProps} />
+        </Suspense>
 
         {/* Two Column Layout: Main Content (Left) & Sticky Buy Box (Right) */}
         <div className="flex flex-col lg:flex-row gap-10 items-start pt-2">
@@ -510,15 +388,19 @@ export default async function ProductPage({
                   </div>
 
                   {/* Year / Universal block */}
-                  <div className="p-3 sm:p-4 bg-background rounded-2xl border border-border flex items-start gap-2 sm:gap-3">
-                    {dbPart?.isUniversal ? <Globe className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" /> : <Calendar className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" />}
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">{dbPart?.isUniversal ? "Típus" : "Évjárat"}</div>
-                      <div className="font-mono text-sm sm:text-lg font-bold text-foreground mt-0.5 truncate">
-                        {dbPart?.isUniversal ? "Univerzális" : (yearString || "-")}
+                  <Suspense fallback={
+                    <div className="p-3 sm:p-4 bg-background rounded-2xl border border-border flex items-start gap-2 sm:gap-3">
+                      {dbPart?.isUniversal ? <Globe className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" /> : <Calendar className="w-4 h-4 sm:w-5 sm:h-5 text-gray-500 mt-0.5 shrink-0" />}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10px] text-gray-600 uppercase tracking-wider font-bold">{dbPart?.isUniversal ? "Típus" : "Évjárat"}</div>
+                        <div className="font-mono text-sm sm:text-lg font-bold text-foreground mt-0.5 truncate">
+                          {dbPart?.isUniversal ? "Univerzális" : (yearString || "-")}
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  }>
+                    <ProductYearCard {...contextDisplayProps} isUniversal={Boolean(dbPart?.isUniversal)} />
+                  </Suspense>
 
                   {/* Gyári Cikkszám (OE) + Hivatkozási szám */}
                   {dbPart.partnerId === "cc487120-a18a-472b-9fd0-f21a5631da2a" ? (
@@ -614,37 +496,7 @@ export default async function ProductPage({
                           key={i} 
                           className={i === 0 ? "font-bold mb-6 text-lg uppercase tracking-tight" : "mb-2 text-foreground"}
                         >
-                          {isDynamicNaming && i === 0 && contextBrand && contextModel
-                            ? (() => {
-                                const primaryBrand = brandObj?.name || "";
-                                const primaryModel = modelObj?.name || "";
-                                let newHeader = line.replace(/\\n/g, '\n');
-                                
-                                if (primaryBrand && primaryModel) {
-                                    const primaryFull = `${primaryBrand} ${primaryModel}`;
-                                    if (newHeader.toLowerCase().includes(primaryFull.toLowerCase())) {
-                                        const regex = new RegExp(primaryFull.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-                                        newHeader = newHeader.replace(regex, `${contextBrand.name} ${contextModel.name}`);
-                                    } else if (newHeader.toLowerCase().includes(primaryBrand.toLowerCase())) {
-                                        const regex = new RegExp(primaryBrand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-                                        newHeader = newHeader.replace(regex, contextBrand.name);
-                                    }
-                                }
-
-                                // NEW: Also replace year range in the description header
-                                const yearRegex = /\(\??\d{4}\s*-\s*\??\d{4}\)|\(\??\d{4}-től\)|\(\??\d{4}-ig\)/g;
-                                if (yearRegex.test(newHeader)) {
-                                    newHeader = newHeader.replace(yearRegex, yearString ? `(${yearString})` : '');
-                                }
-
-                                // Fallback if no swap happened
-                                if (newHeader === line && !newHeader.toLowerCase().includes(contextBrand.name.toLowerCase())) {
-                                    return `ELADÓ GYÁRI ${normalizedCondition === 'USED' || normalizedCondition === 'HASZNÁLT' ? 'HASZNÁLT' : normalizedCondition === 'NEW' || normalizedCondition === 'ÚJ' ? 'ÚJ' : 'FELÚJÍTOTT'} ${contextBrand.name.toUpperCase()} ${contextModel.name.toUpperCase()} ${partItemName?.toUpperCase() || ''} ${yearString ? `(${yearString})` : ''}`;
-                                }
-
-                                return newHeader.toUpperCase();
-                              })()
-                            : line.replace(/\\n/g, '\n')}
+                          {line.replace(/\\n/g, '\n')}
                         </p>
                       ))
                     )}
@@ -764,7 +616,11 @@ export default async function ProductPage({
                   </div>
 
                   <div className="flex flex-col gap-3">
-                    <AddToCartButton product={{ ...product, name: cartName }} />
+                    <AddToCartButton
+                      product={{ ...product, name: cartName }}
+                      totalStock={dbPart.stock}
+                      activeReservations={activeReservations}
+                    />
                     
                     {/* Guarantee Badge moved here */}
                     <div className="mt-2 flex items-center justify-center gap-2 text-sm font-bold text-emerald-600 bg-emerald-500/10 py-3 rounded-xl border border-emerald-500/20">
@@ -788,8 +644,6 @@ export default async function ProductPage({
         modelName={modelName}
         brandSlug={brandSlug || ""}
         modelSlug={modelSlug || ""}
-        contextBrandId={v_make}
-        contextModelId={v_model}
       />
 
       {/* New Full-Width Inquiry Section - Refined Compact Version */}

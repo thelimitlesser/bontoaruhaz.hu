@@ -1,12 +1,43 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Suspense, useCallback } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { getActiveSubcategoriesForModelAction, getActivePartItemsForModelAction } from "@/app/actions/vehicle";
 import { Filter, ChevronLeft, ChevronRight } from "lucide-react";
 import { ProductCard } from "@/components/product-card";
 import { getSearchProducts } from "@/app/actions/product";
+
+function CategorySearchParamsBridge({
+    onChange,
+}: {
+    onChange: (params: {
+        page: number;
+        year: string;
+        sort: string;
+        legacySubcat: string | null;
+        legacyItem: string | null;
+        rawQuery: string;
+    }) => void;
+}) {
+    const searchParams = useSearchParams();
+    const rawQuery = searchParams.toString();
+
+    useEffect(() => {
+        const pageStr = searchParams.get("page");
+        const parsedPage = pageStr ? parseInt(pageStr, 10) : 1;
+        onChange({
+            page: Number.isNaN(parsedPage) || parsedPage < 1 ? 1 : parsedPage,
+            year: searchParams.get("year") || "",
+            sort: searchParams.get("sortBy") || "newest",
+            legacySubcat: searchParams.get("subcat"),
+            legacyItem: searchParams.get("item"),
+            rawQuery,
+        });
+    }, [rawQuery, searchParams, onChange]);
+
+    return null;
+}
 
 export function CategoryProductsContent({ 
     params,
@@ -33,13 +64,42 @@ export function CategoryProductsContent({
     const subcatSlug = categoryPath[1] || null;
     const partItemSlug = categoryPath[2] || null;
 
-    const searchParams = useSearchParams();
     const router = useRouter();
-    
-    // Filters that stay as query params
-    const urlPage = searchParams.get("page") ? parseInt(searchParams.get("page")!) : 1;
-    const urlYear = searchParams.get("year") || "";
-    const urlSort = searchParams.get("sortBy") || "newest";
+
+    // Filters synced from URL query params via <Suspense>-isolated bridge so the full product grid renders in static/ISR HTML!
+    const [urlPage, setUrlPage] = useState(1);
+    const [urlYear, setUrlYear] = useState("");
+    const [urlSort, setUrlSort] = useState("newest");
+    const [rawQueryString, setRawQueryString] = useState("");
+
+    const handleUrlParamsChange = useCallback((next: {
+        page: number;
+        year: string;
+        sort: string;
+        legacySubcat: string | null;
+        legacyItem: string | null;
+        rawQuery: string;
+    }) => {
+        if (next.legacySubcat || next.legacyItem) {
+            let newPath = `/brand/${brandSlug}/${modelSlug}/${categorySlug}`;
+            if (next.legacySubcat) newPath += `/${next.legacySubcat}`;
+            if (next.legacyItem) newPath += `/${next.legacyItem}`;
+
+            const newParams = new URLSearchParams();
+            if (next.year) newParams.set("year", next.year);
+            if (next.sort && next.sort !== "newest") newParams.set("sortBy", next.sort);
+            if (next.page > 1) newParams.set("page", next.page.toString());
+
+            const qs = newParams.toString();
+            router.replace(qs ? `${newPath}?${qs}` : newPath);
+            return;
+        }
+
+        setUrlPage(next.page);
+        setUrlYear(next.year);
+        setUrlSort(next.sort);
+        setRawQueryString(next.rawQuery);
+    }, [brandSlug, modelSlug, categorySlug, router]);
 
     const [realProducts, setRealProducts] = useState<any[]>(initialData.initialProducts);
     const [totalCount, setTotalCount] = useState(initialData.totalCount);
@@ -54,19 +114,26 @@ export function CategoryProductsContent({
     const [activePartItems, setActivePartItems] = useState<any[]>(initialData.activeItems);
 
     const isFirstRender = useRef(true);
-    const prevParamsKey = useRef(`${subcatSlug}-${partItemSlug}-${urlYear}-${urlPage}-${urlSort}`);
+    const prevParamsKey = useRef(`${subcatSlug}-${partItemSlug}--1-newest`);
 
-    // Update state if initialData changes (server-side navigation)
+    // Sync local year input with URL
+    useEffect(() => {
+        setLocalYear(urlYear);
+    }, [urlYear]);
+
+    // Update state if initialData changes (server-side navigation between categories/subcategories)
     useEffect(() => {
         if (initialData) {
             setActiveSubcategories(initialData.subcategories);
             setActivePartItems(initialData.activeItems);
-            setRealProducts(initialData.initialProducts);
-            setTotalCount(initialData.totalCount);
-            setCurrentPage(initialData.page);
-            setLocalYear(urlYear); // Sync local input with URL
+            if (!urlYear && urlPage === 1 && urlSort === "newest") {
+                setRealProducts(initialData.initialProducts);
+                setTotalCount(initialData.totalCount);
+                setCurrentPage(initialData.page);
+                prevParamsKey.current = `${subcatSlug}-${partItemSlug}-${urlYear}-${urlPage}-${urlSort}`;
+            }
         }
-    }, [initialData, urlYear]);
+    }, [initialData]);
 
     // Fetch active subcategories - Only if NOT the first render or if brand/model changes
     useEffect(() => {
@@ -104,11 +171,14 @@ export function CategoryProductsContent({
 
     useEffect(() => {
         const currentKey = `${subcatSlug}-${partItemSlug}-${urlYear}-${urlPage}-${urlSort}`;
+        const isDefaultInitialState = !urlYear && urlPage === 1 && urlSort === "newest";
         
         if (isFirstRender.current) {
             isFirstRender.current = false;
-            prevParamsKey.current = currentKey;
-            return;
+            if (isDefaultInitialState) {
+                prevParamsKey.current = currentKey;
+                return;
+            }
         }
 
         // Avoid fetching if params didn't actually change
@@ -143,7 +213,8 @@ export function CategoryProductsContent({
             }
         };
 
-        const timer = setTimeout(fetchProducts, 300);
+        const delay = isDefaultInitialState ? 0 : 150;
+        const timer = setTimeout(fetchProducts, delay);
         return () => clearTimeout(timer);
     }, [brand.id, model.id, category.id, currentSubcategory?.id, currentPartItem?.id, urlYear, subcatSlug, partItemSlug, urlPage, initialData.perPage, urlSort]);
 
@@ -164,7 +235,7 @@ export function CategoryProductsContent({
     };
 
     const updateFilters = (updates: Record<string, string | null>) => {
-        const queryParams = new URLSearchParams(searchParams.toString());
+        const queryParams = new URLSearchParams(rawQueryString);
         
         // Handle search query updates
         Object.entries(updates).forEach(([key, value]) => {
@@ -194,6 +265,9 @@ export function CategoryProductsContent({
 
     return (
         <div className="pt-32 pb-20 px-4 md:px-8 max-w-7xl mx-auto w-full min-w-0">
+            <Suspense fallback={null}>
+                <CategorySearchParamsBridge onChange={handleUrlParamsChange} />
+            </Suspense>
 
             {/* Breadcrumb */}
             <nav className="flex items-center gap-2 text-sm text-gray-600 mb-4 font-bold uppercase tracking-wide overflow-x-auto whitespace-nowrap scrollbar-hide w-full min-w-0">

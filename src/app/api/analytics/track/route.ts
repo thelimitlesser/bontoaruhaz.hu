@@ -29,26 +29,39 @@ export async function POST(req: NextRequest) {
             return new NextResponse(null, { status: 400 });
         }
 
-        const sessionId = typeof body.sessionId === "string" ? body.sessionId.slice(0, 64) : "";
-        const eventType = typeof body.eventType === "string" ? body.eventType : "";
-        const path = typeof body.path === "string" ? body.path.slice(0, 255) : "/";
-        const rawChannel = typeof body.channel === "string" ? body.channel : "Közvetlen";
-        const channel = ALLOWED_CHANNELS.has(rawChannel) ? rawChannel : "Közvetlen";
-        const partId = typeof body.partId === "string" ? body.partId.slice(0, 64) : null;
+        const rawEvents = Array.isArray(body.events) ? body.events.slice(0, 5) : [body];
+        const validRows: Array<{
+            sessionId: string;
+            eventType: string;
+            path: string;
+            channel: string;
+            partId: string | null;
+        }> = [];
 
-        if (!sessionId || !ALLOWED_EVENTS.has(eventType) || path.startsWith("/admin")) {
+        for (const item of rawEvents) {
+            if (!item || typeof item !== "object") continue;
+            const sessionId = typeof item.sessionId === "string" ? item.sessionId.slice(0, 64) : "";
+            const eventType = typeof item.eventType === "string" ? item.eventType : "";
+            const path = typeof item.path === "string" ? item.path.slice(0, 255) : "/";
+            const rawChannel = typeof item.channel === "string" ? item.channel : "Közvetlen";
+            const channel = ALLOWED_CHANNELS.has(rawChannel) ? rawChannel : "Közvetlen";
+            const partId = typeof item.partId === "string" ? item.partId.slice(0, 64) : null;
+
+            if (!sessionId || !ALLOWED_EVENTS.has(eventType) || path.startsWith("/admin")) {
+                continue;
+            }
+            validRows.push({ sessionId, eventType, path, channel, partId });
+        }
+
+        if (validRows.length === 0) {
             return new NextResponse(null, { status: 204 });
         }
 
-        await prisma.analyticsEvent.create({
-            data: {
-                sessionId,
-                eventType,
-                path,
-                channel,
-                partId,
-            },
-        });
+        if (validRows.length === 1) {
+            await prisma.analyticsEvent.create({ data: validRows[0] });
+        } else {
+            await prisma.analyticsEvent.createMany({ data: validRows });
+        }
 
         return new NextResponse(null, { status: 204 });
     } catch (error) {

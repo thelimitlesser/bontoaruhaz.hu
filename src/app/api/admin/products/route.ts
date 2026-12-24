@@ -72,7 +72,7 @@ export async function POST(req: Request) {
 
                 const { error } = await supabase.storage
                     .from('part-images')
-                    .upload(filePath, processedBuffer, { contentType: 'image/webp' });
+                    .upload(filePath, processedBuffer, { contentType: 'image/webp', cacheControl: '31536000' });
 
                 if (error) return null;
                 const { data: { publicUrl } } = supabase.storage.from('part-images').getPublicUrl(filePath);
@@ -141,8 +141,17 @@ export async function POST(req: Request) {
             await prisma.part.create({ data: productData });
         }
 
-        await revalidatePath('/admin/inventory', 'page');
-        await revalidatePath('/', 'layout');
+        revalidatePath('/admin/inventory', 'page');
+        revalidatePath('/', 'page');
+        if (productId) {
+            revalidatePath(`/product/${productId}`);
+            revalidateTag(`part-${productId}`, 'max');
+        }
+        revalidateTag('products', 'max');
+        revalidateTag('parts', 'max');
+        revalidateTag('search', 'max');
+        revalidateTag('automotive', 'max');
+        revalidateTag('categories', 'max');
         
         return NextResponse.json({ success: true });
     } catch (error: any) {

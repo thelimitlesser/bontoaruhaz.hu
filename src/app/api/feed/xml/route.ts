@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getProductUrl } from "@/utils/slug";
 import { IHAROS_PARTNER_ID } from "@/lib/b2b";
 
-export const revalidate = 7200; // Cache XML feed on CDN for 2 hours (saves huge CPU spikes)
+export const revalidate = 14400; // Cache XML feed on CDN for 4 hours (saves CPU & origin transfer)
 
 function escapeXml(unsafe: string): string {
     return unsafe
@@ -77,15 +77,30 @@ export async function GET() {
                 partnerId: { not: IHAROS_PARTNER_ID }, // Racing Bazár XML-be csak a saját bontott alkatrészek mennek
                 images: { notIn: ['', '[]'] }
             },
-            include: {
-                VehicleBrand: true,
-                VehicleModel: true,
-                PartCategory: true,
+            select: {
+                id: true,
+                name: true,
+                sku: true,
+                productCode: true,
+                engineCode: true,
+                description: true,
+                condition: true,
+                priceGross: true,
+                priceNet: true,
+                images: true,
+                brandId: true,
+                modelId: true,
+                VehicleBrand: { select: { name: true } },
+                VehicleModel: { select: { name: true } },
+                PartCategory: { select: { name: true } },
                 compatibilities: {
-                    include: {
+                    select: {
+                        brandId: true,
+                        modelId: true,
                         VehicleModel: {
-                            include: {
-                                VehicleBrand: true
+                            select: {
+                                name: true,
+                                VehicleBrand: { select: { name: true } }
                             }
                         }
                     }
@@ -97,7 +112,7 @@ export async function GET() {
             take: 5000
         });
 
-        const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://bontoaruhaz.hu";
+        const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://www.bontoaruhaz.hu";
 
         let xmlContent = `<?xml version="1.0" encoding="utf-8"?>\n<termekek>\n`;
 
@@ -239,7 +254,7 @@ export async function GET() {
             status: 200,
             headers: {
                 "Content-Type": "application/xml; charset=utf-8",
-                "Cache-Control": "s-maxage=3600, stale-while-revalidate"
+                "Cache-Control": "public, s-maxage=14400, stale-while-revalidate=86400"
             }
         });
     } catch (error: any) {
