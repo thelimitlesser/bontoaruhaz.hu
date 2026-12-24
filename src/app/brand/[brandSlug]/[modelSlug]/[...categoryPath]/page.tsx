@@ -105,19 +105,17 @@ export default async function CategoryProductsPage({
     return (
         <div className="min-h-screen font-[family-name:var(--font-geist-sans)]">
             <div className="min-h-[800px] flex flex-col">
-                <Suspense fallback={<div className="min-h-screen pt-32 pb-20 px-4 md:px-8 max-w-7xl mx-auto w-full" />}>
-                    <CategoryProductsContent 
-                        params={{
-                            brandSlug,
-                            modelSlug,
-                            categoryPath
-                        }} 
-                        brand={brand}
-                        model={model}
-                        category={category}
-                        initialData={pageData}
-                    />
-                </Suspense>
+                <CategoryProductsContent 
+                    params={{
+                        brandSlug,
+                        modelSlug,
+                        categoryPath
+                    }} 
+                    brand={brand}
+                    model={model}
+                    category={category}
+                    initialData={pageData}
+                />
             </div>
         </div>
     );

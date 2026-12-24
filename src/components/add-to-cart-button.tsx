@@ -6,12 +6,18 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useCart } from "@/context/cart-context";
 import { Product } from "@/lib/mock-data";
 
+interface ActiveReservationWindow {
+    quantity: number;
+    expiresAt: number;
+}
+
 interface AddToCartButtonProps {
     product: Product;
     totalStock?: number;
+    activeReservations?: ActiveReservationWindow[];
 }
 
-export function AddToCartButton({ product, totalStock }: AddToCartButtonProps) {
+export function AddToCartButton({ product, totalStock, activeReservations }: AddToCartButtonProps) {
     const { addItem, items } = useCart();
     const [status, setStatus] = useState<"idle" | "adding" | "added">("idle");
     const [flyCoords, setFlyCoords] = useState<{ startX: number; startY: number; endX: number; endY: number } | null>(null);
@@ -19,10 +25,18 @@ export function AddToCartButton({ product, totalStock }: AddToCartButtonProps) {
 
     const cartItem = items.find(i => i.id === product.id);
     const inCartQuantity = cartItem?.quantityInCart || 0;
-    // product.quantity holds remainingOnShelf (stock minus all active reservations) from ISR cache.
-    // Re-add this visitor's own cart quantity client-side (capped at totalStock) without touching cookies() on the server.
+    // Compute live non-expired reservations client-side so an expired 15-min reservation never locks a product in ISR cache,
+    // and add back this visitor's own cart quantity without touching cookies() on the server.
     const maxStock = typeof totalStock === "number" ? totalStock : Math.max(product.quantity, inCartQuantity);
-    const availableForThisUser = Math.min(maxStock, Math.max(0, product.quantity) + inCartQuantity);
+    const remainingFromLiveWindow = typeof totalStock === "number" && Array.isArray(activeReservations)
+        ? Math.max(
+            0,
+            totalStock - activeReservations
+                .filter(r => r.expiresAt > Date.now())
+                .reduce((acc, r) => acc + r.quantity, 0)
+        )
+        : Math.max(0, product.quantity);
+    const availableForThisUser = Math.min(maxStock, remainingFromLiveWindow + inCartQuantity);
     const isOutOfStock = availableForThisUser <= 0;
     const isFullInCart = availableForThisUser > 0 && inCartQuantity >= availableForThisUser;
 

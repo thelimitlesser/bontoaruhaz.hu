@@ -1,6 +1,7 @@
 import { MetadataRoute } from 'next'
 import { prisma } from '@/lib/prisma'
 import { getProductUrl } from '@/utils/slug'
+import { getStorefrontPartFilter } from '@/lib/b2b'
 
 export const revalidate = 86400; // Cache sitemap on CDN for 24 hours to save DB & CPU
 export const dynamic = 'force-static';
@@ -26,17 +27,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: route === '' ? 1 : 0.8,
     }))
 
-    // Brand & Model routes from Database (only those with stock)
+    // Brand & Model routes from Database (only those with live storefront stock)
+    const partFilter = getStorefrontPartFilter();
     let dynamicRoutes: any[] = [];
     try {
         const activeBrands = await prisma.vehicleBrand.findMany({
             where: {
                 OR: [
-                    { Part: { some: { stock: { gt: 0 } } } },
+                    { Part: { some: { stock: { gt: 0 }, ...partFilter } } },
                     { VehicleModel: { some: {
                         OR: [
-                            { Part: { some: { stock: { gt: 0 } } } },
-                            { PartCompatibility: { some: { part: { stock: { gt: 0 } } } } }
+                            { Part: { some: { stock: { gt: 0 }, ...partFilter } } },
+                            { PartCompatibility: { some: { part: { stock: { gt: 0 }, ...partFilter } } } }
                         ]
                     }}}
                 ]
@@ -44,8 +46,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             select: { slug: true, id: true, VehicleModel: {
                 where: {
                     OR: [
-                        { Part: { some: { stock: { gt: 0 } } } },
-                        { PartCompatibility: { some: { part: { stock: { gt: 0 } } } } }
+                        { Part: { some: { stock: { gt: 0 }, ...partFilter } } },
+                        { PartCompatibility: { some: { part: { stock: { gt: 0 }, ...partFilter } } } }
                     ]
                 },
                 select: { slug: true }
@@ -75,11 +77,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         console.error("Dynamic routes sitemap error:", e);
     }
 
-    // Product routes from Database
+    // Product routes from Database (only storefront-visible parts so crawlers don't hit 404s)
     let productRoutes: any[] = [];
     try {
         const products = await prisma.part.findMany({
-            where: { stock: { gt: 0 } },
+            where: { stock: { gt: 0 }, ...partFilter },
             select: { 
                 id: true, 
                 name: true, 

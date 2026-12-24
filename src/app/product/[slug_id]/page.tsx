@@ -160,8 +160,12 @@ export default async function ProductPage({
   const images = rawImagesStr === "[]" ? [] : rawImagesStr.split(",").filter(img => img.length > 0 && img !== "[]");
   const mainImage = images.length > 0 ? images[0] : "/logo_orange.png";
 
-  // Count ALL active reservations publicly (no cookies() on server — own cart allowance is adjusted client-side)
-  const bookedByAll = dbPart.reservations?.reduce((acc, r) => acc + r.quantity, 0) || 0;
+  // Count active (non-expired) reservations publicly — own cart allowance & live expiry are handled client-side
+  const nowMs = Date.now();
+  const activeReservations = (dbPart.reservations || [])
+    .map(r => ({ quantity: r.quantity, expiresAt: new Date(r.expiresAt).getTime() }))
+    .filter(r => r.expiresAt > nowMs);
+  const bookedByAll = activeReservations.reduce((acc, r) => acc + r.quantity, 0);
   const remainingOnShelf = Math.max(0, dbPart.stock - bookedByAll);
 
   const finalDisplayName = dbPart.name;
@@ -612,7 +616,11 @@ export default async function ProductPage({
                   </div>
 
                   <div className="flex flex-col gap-3">
-                    <AddToCartButton product={{ ...product, name: cartName }} totalStock={dbPart.stock} />
+                    <AddToCartButton
+                      product={{ ...product, name: cartName }}
+                      totalStock={dbPart.stock}
+                      activeReservations={activeReservations}
+                    />
                     
                     {/* Guarantee Badge moved here */}
                     <div className="mt-2 flex items-center justify-center gap-2 text-sm font-bold text-emerald-600 bg-emerald-500/10 py-3 rounded-xl border border-emerald-500/20">
