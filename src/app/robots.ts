@@ -9,7 +9,8 @@ export default function robots(): MetadataRoute.Robots {
                 disallow: ['/admin/', '/api/', '/auth/', '/profile/', '/login', '/register', '/checkout', '/orders'],
             },
             {
-                // Aggressive scrapers, AI crawlers and third-party SEO audit bots that drain CPU & CDN bandwidth
+                // Aggressive scrapers, bulk AI training crawlers and third-party SEO audit bots that drain CPU & CDN bandwidth
+                // (Live AI search/shopping bots like ChatGPT-User, OAI-SearchBot, PerplexityBot, Googlebot stay allowed)
                 userAgent: [
                     'AhrefsBot',
                     'SemrushBot',
@@ -22,9 +23,7 @@ export default function robots(): MetadataRoute.Robots {
                     'ClaudeBot',
                     'CCBot',
                     'GPTBot',
-                    'ChatGPT-User',
                     'Google-Extended',
-                    'PerplexityBot',
                     'Baiduspider',
                     'YandexBot',
                     'Sogou',
