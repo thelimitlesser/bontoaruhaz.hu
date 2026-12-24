@@ -1,7 +1,15 @@
 'use server';
 
 import { prisma } from "@/lib/prisma";
-import { revalidateTag } from "next/cache";
+import { revalidateTag, updateTag } from "next/cache";
+
+function revalidatePartTag(partId: string) {
+    try {
+        updateTag(`part-${partId}`);
+    } catch {
+        revalidateTag(`part-${partId}`, "max");
+    }
+}
 
 const RESERVATION_MINUTES = 15;
 
@@ -80,8 +88,7 @@ export async function reservePart(partId: string, sessionId: string, requestedQu
             });
         }
 
-        // @ts-ignore
-        revalidateTag('products');
+        revalidatePartTag(partId);
         return { success: true, expiresAt };
     } catch (error) {
         console.error("Reservation Error:", error);
@@ -101,8 +108,7 @@ export async function releaseReservation(partId: string, sessionId: string) {
             await prisma.reservation.delete({
                 where: { id: existing.id }
             });
-            // @ts-ignore
-            revalidateTag('products');
+            revalidatePartTag(partId);
         }
         return { success: true };
     } catch (error) {

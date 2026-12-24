@@ -107,7 +107,7 @@ export async function createProduct(formData: FormData) {
                 .from('part-images')
                 .upload(filePath, processedBuffer, {
                     contentType: 'image/webp',
-                    cacheControl: '3600',
+                    cacheControl: '31536000',
                     upsert: false
                 });
 
@@ -179,7 +179,7 @@ export async function createProduct(formData: FormData) {
     });
 
     revalidatePath('/admin/inventory', 'page');
-    revalidatePath('/', 'layout');
+    revalidatePath('/', 'page');
     revalidate("products");
     revalidate("search");
     revalidate("automotive");
@@ -230,7 +230,7 @@ export async function updateProduct(id: string, formData: FormData) {
 
             const { error } = await supabase.storage
                 .from('part-images')
-                .upload(filePath, processedBuffer, { contentType: 'image/webp' });
+                .upload(filePath, processedBuffer, { contentType: 'image/webp', cacheControl: '31536000' });
 
             if (error) {
                 console.error("Supabase upload error:", error);
@@ -303,7 +303,8 @@ export async function updateProduct(id: string, formData: FormData) {
 
     revalidatePath('/admin/inventory');
     revalidatePath(`/product/${id}`);
-    revalidatePath('/', 'layout');
+    revalidatePath('/', 'page');
+    revalidate(`part-${id}`);
     revalidate("products");
     revalidate("search");
     revalidate("automotive");
@@ -367,7 +368,8 @@ export async function deleteProduct(id: string) {
     }
 
     revalidatePath('/admin/inventory');
-    revalidatePath('/', 'layout');
+    revalidatePath('/', 'page');
+    revalidate(`part-${id}`);
     revalidate("products");
     revalidate("search");
     revalidate("automotive");
@@ -1135,7 +1137,7 @@ export const getProductPageDataAction = cache(async (idOrSku: string) => {
             };
         },
         [`product-page-data-v4-${isIharosStorefrontEnabled() ? "b2b1" : "b2b0"}`, idOrSku],
-        { revalidate: 86400, tags: ["products"] }
+        { revalidate: 86400, tags: ["products", `part-${idOrSku}`] }
     )(idOrSku);
 });
 

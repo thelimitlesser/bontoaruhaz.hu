@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
             {
                 userAgent: '*',
                 allow: '/',
-                disallow: ['/admin/', '/api/', '/profile/', '/checkout', '/orders'],
+                disallow: ['/admin/', '/api/', '/auth/', '/profile/', '/login', '/register', '/checkout', '/orders'],
             },
             {
                 // Aggressive scrapers, AI crawlers and third-party SEO audit bots that drain CPU & CDN bandwidth

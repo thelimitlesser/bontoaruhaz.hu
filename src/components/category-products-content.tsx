@@ -54,7 +54,26 @@ export function CategoryProductsContent({
     const [activePartItems, setActivePartItems] = useState<any[]>(initialData.activeItems);
 
     const isFirstRender = useRef(true);
-    const prevParamsKey = useRef(`${subcatSlug}-${partItemSlug}-${urlYear}-${urlPage}-${urlSort}`);
+    const prevParamsKey = useRef(`${subcatSlug}-${partItemSlug}--1-newest`);
+
+    // Legacy ?subcat=&item= query redirect handled client-side so the page stays 100% ISR-cacheable
+    useEffect(() => {
+        const legacySubcat = searchParams.get("subcat");
+        const legacyItem = searchParams.get("item");
+        if (legacySubcat || legacyItem) {
+            let newPath = `/brand/${brandSlug}/${modelSlug}/${categorySlug}`;
+            if (legacySubcat) newPath += `/${legacySubcat}`;
+            if (legacyItem) newPath += `/${legacyItem}`;
+
+            const newParams = new URLSearchParams();
+            if (urlYear) newParams.set("year", urlYear);
+            if (urlSort && urlSort !== "newest") newParams.set("sortBy", urlSort);
+            if (urlPage > 1) newParams.set("page", urlPage.toString());
+
+            const qs = newParams.toString();
+            router.replace(qs ? `${newPath}?${qs}` : newPath);
+        }
+    }, [searchParams, brandSlug, modelSlug, categorySlug, urlYear, urlSort, urlPage, router]);
 
     // Update state if initialData changes (server-side navigation)
     useEffect(() => {
@@ -104,11 +123,14 @@ export function CategoryProductsContent({
 
     useEffect(() => {
         const currentKey = `${subcatSlug}-${partItemSlug}-${urlYear}-${urlPage}-${urlSort}`;
+        const isDefaultInitialState = !urlYear && urlPage === 1 && urlSort === "newest";
         
         if (isFirstRender.current) {
             isFirstRender.current = false;
-            prevParamsKey.current = currentKey;
-            return;
+            if (isDefaultInitialState) {
+                prevParamsKey.current = currentKey;
+                return;
+            }
         }
 
         // Avoid fetching if params didn't actually change
@@ -143,7 +165,8 @@ export function CategoryProductsContent({
             }
         };
 
-        const timer = setTimeout(fetchProducts, 300);
+        const delay = isDefaultInitialState ? 0 : 150;
+        const timer = setTimeout(fetchProducts, delay);
         return () => clearTimeout(timer);
     }, [brand.id, model.id, category.id, currentSubcategory?.id, currentPartItem?.id, urlYear, subcatSlug, partItemSlug, urlPage, initialData.perPage, urlSort]);
 

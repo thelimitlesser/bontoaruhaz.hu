@@ -29,6 +29,7 @@ export function BrandSelector({ brands }: BrandSelectorProps) {
                         <Link
                             key={brand.id}
                             href={`/brand/${brand.slug}`}
+                            prefetch={false}
                             className="group relative overflow-hidden [contain:layout_paint] flex flex-col items-center justify-center gap-2.5 sm:gap-3.5 p-3.5 sm:p-5 rounded-2xl bg-white/95 border border-orange-400/45 shadow-[0_4px_14px_-4px_rgba(249,115,22,0.12)] hover:border-orange-500 transition-transform duration-250 ease-out hover:-translate-y-1 active:scale-95"
                         >
                             {/* Top Orange Notch Accent */}

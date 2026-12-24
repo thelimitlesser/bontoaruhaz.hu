@@ -6,7 +6,7 @@ export const metadata: Metadata = {
     description: "Ismerje meg a Bontóáruház.hu küldetését! Több ezer minőségi, bevizsgált gyári bontott autóalkatrész garanciával, országos kiszállítással.",
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 86400;
 
 export default function AboutPage() {
     return (

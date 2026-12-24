@@ -1,31 +1,29 @@
 export const revalidate = 3600;
+export const dynamicParams = true;
 import { Suspense } from "react";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getBrandAndModelBySlugAction, getCategoryBySlugAction } from "@/app/actions/vehicle";
 import { CategoryProductsContent } from "@/components/category-products-content";
 import { getCategoryPageDataAction } from "@/app/actions/product";
 import type { Metadata } from 'next';
 
+export async function generateStaticParams() {
+    // On-demand ISR: Vercel CDN caches category pages on first visit
+    return [];
+}
+
 export async function generateMetadata({ 
-    params,
-    searchParams 
+    params
 }: { 
     params: Promise<{ brandSlug: string; modelSlug: string; categoryPath: string[] }>;
-    searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }): Promise<Metadata> {
     try {
         const { brandSlug, modelSlug, categoryPath } = await params;
-        const resolvedSearchParams = await searchParams;
 
-        // Extraction logic
         const categorySlug = categoryPath[0];
-        const subcatSlugFromPath = categoryPath[1];
-        const partItemSlugFromPath = categoryPath[2];
-        
-        // Use either path or query param (for transition)
-        const subcatSlug = subcatSlugFromPath || (resolvedSearchParams.subcat as string | undefined);
-        const partItemSlug = partItemSlugFromPath || (resolvedSearchParams.item as string | undefined);
+        const subcatSlug = categoryPath[1];
+        const partItemSlug = categoryPath[2];
 
         const [{ brand, model }, category] = await Promise.all([
             getBrandAndModelBySlugAction(brandSlug, modelSlug),
@@ -73,40 +71,15 @@ export async function generateMetadata({
 }
 
 export default async function CategoryProductsPage({ 
-    params,
-    searchParams 
+    params
 }: { 
     params: Promise<{ brandSlug: string; modelSlug: string; categoryPath: string[] }>;
-    searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-    const resolvedParams = await params;
-    const { brandSlug, modelSlug, categoryPath } = resolvedParams;
-    const { searchParams: resolvedSearchParams } = { searchParams: await searchParams };
+    const { brandSlug, modelSlug, categoryPath } = await params;
 
     const categorySlug = categoryPath[0];
-    const subcatSlugFromPath = categoryPath[1];
-    const partItemSlugFromPath = categoryPath[2];
-
-    // LEGACY REDIRECTION (SEO Continuity)
-    // If someone visits /brand/audi/a6/kijelzo?subcat=muszer&item=ora
-    // Redirect to /brand/audi/a6/kijelzo/muszer/ora
-    if (resolvedSearchParams.subcat || resolvedSearchParams.item) {
-        const s = resolvedSearchParams.subcat as string;
-        const i = resolvedSearchParams.item as string;
-        
-        let newPath = `/brand/${brandSlug}/${modelSlug}/${categorySlug}`;
-        if (s) newPath += `/${s}`;
-        if (i) newPath += `/${i}`;
-        
-        // Preserve other filters (year, page, sortBy)
-        const newParams = new URLSearchParams();
-        if (resolvedSearchParams.year) newParams.set("year", resolvedSearchParams.year as string);
-        if (resolvedSearchParams.sortBy) newParams.set("sortBy", resolvedSearchParams.sortBy as string);
-        if (resolvedSearchParams.page) newParams.set("page", resolvedSearchParams.page as string);
-        
-        const queryString = newParams.toString();
-        redirect(queryString ? `${newPath}?${queryString}` : newPath);
-    }
+    const subcatSlug = categoryPath[1];
+    const partItemSlug = categoryPath[2];
 
     const [{ brand, model }, category] = await Promise.all([
         getBrandAndModelBySlugAction(brandSlug, modelSlug),
@@ -117,40 +90,34 @@ export default async function CategoryProductsPage({
         notFound();
     }
 
-    const subcatSlug = subcatSlugFromPath;
-    const partItemSlug = partItemSlugFromPath;
-    const yearStr = resolvedSearchParams.year as string | undefined;
-    const year = yearStr ? parseInt(yearStr) : null;
-    const pageStr = resolvedSearchParams.page as string | undefined;
-    const page = pageStr ? Math.max(0, parseInt(pageStr) - 1) : 0; // URL is 1-indexed, DB 0-indexed
-    const sortBy = (resolvedSearchParams.sortBy as string) || "newest";
-
-    // Prefetch EVERYTHING on the server!
+    // Default ISR page data (query-param filters like year/sortBy/page are handled client-side in CategoryProductsContent)
     const pageData = await getCategoryPageDataAction({
         brandId: brand.id,
         modelId: model.id,
         categoryId: category.id,
         subcatSlug,
         partItemSlug,
-        year,
-        page,
-        sortBy
+        year: null,
+        page: 0,
+        sortBy: "newest"
     });
 
     return (
         <div className="min-h-screen font-[family-name:var(--font-geist-sans)]">
             <div className="min-h-[800px] flex flex-col">
-                <CategoryProductsContent 
-                    params={{
-                        brandSlug,
-                        modelSlug,
-                        categoryPath
-                    }} 
-                    brand={brand}
-                    model={model}
-                    category={category}
-                    initialData={pageData}
-                />
+                <Suspense fallback={<div className="min-h-screen pt-32 pb-20 px-4 md:px-8 max-w-7xl mx-auto w-full" />}>
+                    <CategoryProductsContent 
+                        params={{
+                            brandSlug,
+                            modelSlug,
+                            categoryPath
+                        }} 
+                        brand={brand}
+                        model={model}
+                        category={category}
+                        initialData={pageData}
+                    />
+                </Suspense>
             </div>
         </div>
     );
